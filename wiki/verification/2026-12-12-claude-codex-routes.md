@@ -19,7 +19,7 @@ applies_to: Claude Code 2.1.345 / Codex CLI 0.177.1 / codex-plugin-cc v1.0.6 (db
 
 - 公式手順: `stagent integrate -apply -remove claude,codex,shell-wrapper,statusline,terminal`（`stagent uninstall -level stop|unhook|purge` もある）。実行前に `-plan -json` で確認し、`.zshrc` の差分がstagentの追記部分だけであることを確かめた。対象の設定は `~/.claude/backups/pre-stagent-uninstall-20261212/` に退避した。
 - 確認: `.zshrc`、`~/.claude/settings.json`、`~/.claude.json`、`~/.codex/config.toml`、`~/.codex/hooks.json` に `ssh-term` は0件。`claude mcp list` は空。rtk、Orca、herdrのフックは残り、`config.toml` は正しく読み込める。
-- 残作業: `stagent uninstall -level purge`（デーモン、PTY holder、`~/.ssh-term` の削除）。当時このセッション自体がstagentのholder配下で動いていたため、セッションを閉じた後に人が実行する。
+- purge（完了）: `stagent uninstall -level purge`（デーモン、PTY holder、`~/.ssh-term` の削除）。当時このセッション自体がstagentのholder配下で動いていたため、セッションを閉じた後に人が実行した。2026-12-12に確認: `~/.ssh-term` は存在しない。stagentのプロセスは0件（purge前に起動していたCodexのセッションも終了済み）。シェル、Claude、Codexの設定とMCPに `ssh-term` / `stagent` の記述は残っていない。
 
 ## 3. 解除後の双方向テスト（観測）
 
@@ -65,5 +65,5 @@ applies_to: Claude Code 2.1.345 / Codex CLI 0.177.1 / codex-plugin-cc v1.0.6 (db
 
 ## 次に確認すること
 
-- purgeの後、新しい対話セッションで `/codex:review` を1回試す。
+- 新しい対話セッションで `/codex:review` を1回試す（purgeは完了済み）。
 - Orcaのworker（`orca orchestration worker-start --agent codex --model … --effort …`）でClaude→Codexを1回試し、承認がOrcaの画面に出ることを確かめる。
