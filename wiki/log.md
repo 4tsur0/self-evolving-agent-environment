@@ -7,3 +7,4 @@
 - 2026-12-12 · [Claude Code・Codex相互呼び出しと最小起動の検証](verification/2026-12-12-claude-codex-routes.md)を追加。stagentの承認転送が230秒の待機の原因だったこと、連携解除後の双方向テスト、codex-plugin-ccの確認、起動時の読み込みの削減を記録。
 - 2026-12-12 · [検証記録](verification/2026-12-12-claude-codex-routes.md)を更新。stagentのpurgeが完了し、プロセス・ファイル・設定に残りが無いことを確認。
 - 2026-12-13 · [指示の詳しさの予備試験](verification/2026-12-13-instruction-depth-pilot.md)を追加。18回全合格、手順付きはトークンを7/9組で削減し、範囲外ファイルを防いだ。6.2 Solの遅延は通信再試行。
+- 2026-12-13 · [retry-traceでの指示の詳しさ比較](verification/2026-12-13-instruction-depth-retry-trace.md)を追加。54回中53回合格、失敗はLuna＋手順付きの2回。判定規則により既定は短い指示のまま。

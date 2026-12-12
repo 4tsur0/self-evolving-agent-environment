@@ -1,6 +1,6 @@
 # モデル別に指示の詳しさを比較する
 
-2026-12-13に易しい課題で[予備試験](../wiki/verification/2026-12-13-instruction-depth-pilot.md)を実施（全合格、トークンと範囲外変更に差）。実行には [evals/runner/codex_run_one.sh](runner/codex_run_one.sh) を使う（`MATRIX_OUT` に作業用ディレクトリを指定）。[モデル方針](../docs/autonomous-multi-agent-practices-v1.4.md#model-policy)と[実験手順](README.md)を適用する。実験用の契約枠と利用可能な組合せを確認できた場合だけ手動で実施する。拒否や枠不足で停止し、課金経路の切り替えや自動再試行はしない。
+2026-12-13に易しい課題で[予備試験](../wiki/verification/2026-12-13-instruction-depth-pilot.md)を実施（全合格、トークンと範囲外変更に差）。続けて[retry-traceで各3回](../wiki/verification/2026-12-13-instruction-depth-retry-trace.md)を実施（53/54合格、既定は現状維持、次は未使用課題で5ペア）。実行には [evals/runner/codex_run_one.sh](runner/codex_run_one.sh) を使う（`MATRIX_OUT` に作業用ディレクトリを指定）。[モデル方針](../docs/autonomous-multi-agent-practices-v1.4.md#model-policy)と[実験手順](README.md)を適用する。実験用の契約枠と利用可能な組合せを確認できた場合だけ手動で実施する。拒否や枠不足で停止し、課金経路の切り替えや自動再試行はしない。
 
 ## 仮説と比較条件
 

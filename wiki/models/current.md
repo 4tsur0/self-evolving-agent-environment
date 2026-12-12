@@ -19,6 +19,6 @@
 ## 根拠と限界
 
 - **資料**　[第三者比較](../../docs/qualification/codex-astra.md)ではMedium同士でAstraがModelDialの総合点で優勢、SolがCodex Radarの5課題で僅差で優勢。用途別の割当はまだ仮説。
-- **観測**　[同じ小規模な修正](../../evals/cases/coding-regression/task.md)で[Sol Medium](../../docs/qualification/codex-baseline.md)と[Astra Medium](../../docs/qualification/codex-astra.md)は各1回、双方とも判定テスト6件合格。利用枠の優劣は未測定。別ハーネスでの優位性も未検証。
+- **観測**　[同じ小規模な修正](../../evals/cases/coding-regression/task.md)で[Sol Medium](../../docs/qualification/codex-baseline.md)と[Astra Medium](../../docs/qualification/codex-astra.md)は各1回、双方とも判定テスト6件合格。利用枠の優劣は未測定。別ハーネスでの優位性も未検証。[retry-traceの各3回](../verification/2026-12-13-instruction-depth-retry-trace.md)では9構成すべてが短い指示で3/3合格し、手順付きはLunaで合格を減らした。「弱いモデルほど詳しい手順」は未支持で、指示の厚さはモデルごとに実測して決める。
 - **コスト**　[公式のStandardクレジット表](https://learn.chatgpt.com/docs/pricing?codex-pricing-plans=individual)では、同量の通常入力・キャッシュ入力・出力の各単価はAstraがSolの4倍。契約内の枠消費や完了までの費用にこの倍率は適用しない。親子・再試行・引き継ぎを含む合格1件あたりの枠、人の手戻り、経過時間を別々に比較する。
 - **更新**　次の類似作業ではProjectの `wiki/lessons.md` を優先する。成功・失敗の条件と反例は[記録方法](../../docs/04-WIKI.md#model-lessons)に沿って残す。承認済みの一般化だけをこの表に反映し、根拠のリンクと日付を更新する。版や環境が変わったら旧結果を分け、未検証に戻す。
