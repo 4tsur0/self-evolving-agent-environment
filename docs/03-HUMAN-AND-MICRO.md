@@ -90,6 +90,25 @@ claude plugin disable codex@openai-codex   # 既定OFF
 
 Antigravityを他agentから利用する場合、Macroのworker/session、または公式 `agy` / `agy acp` の対応するインターフェースを使う。生の推論APIに転用しない。逆方向の委譲はMacroが標準窓口となる。公式CLIの各goal機能を利用するかは主担当の判断。OMC/OMX/Ouroborosは現時点で常時導入しない。
 
+## モデルに合わせた指示の厚さ
+
+同じ調査でも、判断を任せる部分と手順を指定する部分を変える。どちらにも[目的、対象と権限、受入条件、必要な証拠、停止条件](autonomous-multi-agent-practices-v1.4.md#34-良い分割のための最小契約)を渡す。承認・契約内利用・データ境界を守り、拒否時は止める。以下は[比較する仮説](../evals/plan-instruction-depth.md)で、役割の追加や委譲は任意。
+
+| 渡し方 | 最初に試すモデル | 同じログ調査の依頼例 |
+|---|---|---|
+| 目的と合否を短く伝える `goal-review` | GPT-6.3 Astra Medium、Opus 5.5 Medium | 指定ログを読み取りだけで調べ、対象ジョブの最初の失敗と終了値を行番号付きで示す。不明点も残す。 |
+| 手順、使えるツール、返答形式を示す `routine-check` | GPT-6.2 Sol Low、定型処理での6.1 Sol XHigh、6.1 Terra、6 Luna、Sonnet 5.5 | 指定ログを検索し、対象IDの行を原文で照合。再試行を分け、最初の失敗を「ID・終了値・行位置」の順で返す。根拠がなければ未確認とする。 |
+
+[モデル方針](autonomous-multi-agent-practices-v1.4.md#model-policy)と[候補台帳](../config/models.json)に従う。Fableは提供後も契約内利用の確認と本人の保留解除まで試さない。解除後に短い指示から比較する。手順は依頼時に必要なものだけ渡し、常設指示に全モデル分の例を読み込ませない。[起動時に残す情報](context-cache-and-lazy-loading.md#cli)と[実機監査](qualification/harness-config-audit-2026-12-13.md)も参照。
+
+### 必要な例だけを使う
+
+- **Codex**　[役割例](../config/native/codex-agents/)は1役1ファイル。承認後に必要な TOML だけを同名で `~/.codex/agents/` に置く。新しいセッションで親に役割名と対象を伝える。通常の子は継承のままにする。親の切り替えには `codex --profile <名前>` で `$CODEX_HOME/<名前>.config.toml` のモデル、Effort、`developer_instructions` をまとめて選べる。
+- **Claude Code**　[役割例](../config/native/claude-agents/)も同様に承認後に `~/.claude/agents/` に置く。新しいセッションで役割を名指しするか、親が説明を基に選ぶ。親への単発の補足は `--model` と `--effort` に `--append-system-prompt` を添える。
+- **Orca**　新規workerには上の委譲例の `--model`、`--effort` と、その仕事用の `--spec-file` を一緒に指定する。通常起動の `orca agent launch` では `--prompt` に書く。モデル名から指示が自動で切り替わるとは想定しない。
+
+両CLIの例は読み取り調査用。既存定義を上書きせず、実効モデル・Effort・ツールと権限を確認する。文章での禁止は隔離を保証しない。検証後に戻す際は承認して追加したファイルだけを外し、新しいセッションで確認する。
+
 ## 独立評価
 
 Cold Readは仕様の伝達性を測る。新規readerには評価用の仕様だけ（別段階の比較者には要求原文も）を渡し、実装者の会話・説明・過去の判定を渡さない。敵対的レビューも他の評価者の結論を与えず、実際のコード/証拠から反例を探す。必要なテストだけ実行し、重大な不合格を平均点で覆わない。Headroom/RTKによる加工を独立レビューのbaselineに混ぜない。レビューの有効性は `evals/` で検証する。
