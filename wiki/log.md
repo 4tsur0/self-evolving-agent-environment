@@ -6,3 +6,4 @@
 - 2026-12-12 · [Claude Code・Codexの連携、最小起動、worktreeでの受け渡し](harness/claude-codex-collaboration.md)を追加。呼び出し経路、承認を転送するフックで入れ子の非対話実行が止まる問題、最小起動の設定キー、worktree間でのローカルコミットによる受け渡しを記録。小規模な実測。
 - 2026-12-12 · [Claude Code・Codex相互呼び出しと最小起動の検証](verification/2026-12-12-claude-codex-routes.md)を追加。stagentの承認転送が230秒の待機の原因だったこと、連携解除後の双方向テスト、codex-plugin-ccの確認、起動時の読み込みの削減を記録。
 - 2026-12-12 · [検証記録](verification/2026-12-12-claude-codex-routes.md)を更新。stagentのpurgeが完了し、プロセス・ファイル・設定に残りが無いことを確認。
+- 2026-12-13 · [指示の詳しさの予備試験](verification/2026-12-13-instruction-depth-pilot.md)を追加。18回全合格、手順付きはトークンを7/9組で削減し、範囲外ファイルを防いだ。6.2 Solの遅延は通信再試行。

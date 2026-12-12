@@ -1,0 +1,9 @@
+astra-low gpt-6.3-astra low
+astra-medium gpt-6.3-astra medium
+astra-high gpt-6.3-astra high
+sol62-low gpt-6.2-sol low
+sol62-medium gpt-6.2-sol medium
+sol62-xhigh gpt-6.2-sol xhigh
+sol61-xhigh gpt-6.1-sol xhigh
+terra61 gpt-6.1-terra -
+luna6 gpt-6-luna -
