@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Run a one-shot agent command, record how it ended, then wake the lead through Orca.
+
+Usage:
+  scripts/run-notify [--detach] [--to ADDRESS] [--title TEXT] [--dir DIR] -- COMMAND [ARG ...]
+
+Writes stdout.txt, stderr.txt and completion.json (last, atomically) to a private run
+directory (runner.log holds the wrapper's own errors when detached), then sends one Orca handoff (which wakes the recipient) unless --no-notify.
+The default recipient is the caller's own Orca terminal ($ORCA_TERMINAL_HANDLE), so a
+Claude or Codex lead that launched the run is woken when it ends. Exit status is the
+child's, independent of delivery.
+"""
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import tempfile
+
+
+def harness_of(argv):
+    name = Path(argv[0]).name
+    return name if name in ('claude', 'codex', 'agy') else 'command'
+
+
+def read_status(harness, stdout):
+    """Best-effort status from each CLI's documented machine output. None when not machine-readable."""
+    lines = [l for l in stdout.splitlines() if l.strip().startswith('{')]
+    events = []
+    for line in lines:
+        try:
+            events.append(json.loads(line))
+        except ValueError:
+            pass
+    if not events:
+        try:
+            events = [json.loads(stdout)]
+        except ValueError:
+            return None
+    if harness == 'claude':
+        # json: one object; stream-json: the last type=result event.
+        results = [e for e in events if e.get('type') == 'result']
+        if not results:
+            return None
+        r = results[-1]
+        ok = r.get('subtype') == 'success' and not r.get('is_error')
+        return {'ok': ok, 'detail': r.get('subtype'), 'session_id': r.get('session_id')}
+    if harness == 'codex':
+        # exec --json: turn.completed / turn.failed / error. Interruption emits neither.
+        kinds = [e.get('type') for e in events]
+        if 'turn.failed' in kinds or 'error' in kinds:
+            return {'ok': False, 'detail': 'turn.failed' if 'turn.failed' in kinds else 'error'}
+        if 'turn.completed' in kinds:
+            return {'ok': True, 'detail': 'turn.completed'}
+        return {'ok': False, 'detail': 'no terminal event'}
+    if harness == 'agy':
+        r = events[-1]
+        r = r.get('result', r) if isinstance(r, dict) else {}
+        status = r.get('status')
+        return {'ok': status == 'SUCCESS', 'detail': status}
+    return None
+
+
+def write_atomic(path, data):
+    tmp = path.with_suffix('.tmp')
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    os.chmod(tmp, 0o600)
+    tmp.replace(path)
+
+
+def notify(to, title, ok, run_dir):
+    if not to or not os.environ.get('ORCA_TERMINAL_HANDLE'):
+        return {'sent': False, 'reason': 'not in an Orca terminal or no recipient'}
+    mark = '完了' if ok else ('失敗' if ok is False else '終了')
+    cmd = ['orca', 'orchestration', 'send', '--to', to, '--type', 'handoff',
+           '--subject', f'単発実行の{mark}: {title}',
+           '--body', f'完了記録を確認してください: {run_dir}/completion.json', '--json']
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {'sent': False, 'reason': str(exc)}
+    return {'sent': out.returncode == 0, 'exit_code': out.returncode, 'receipt': out.stdout.strip()[:300]}
+
+
+def main():
+    argv = sys.argv[1:]
+    if '--' not in argv:
+        sys.exit(__doc__)
+    split = argv.index('--')
+    parser = argparse.ArgumentParser(usage=__doc__)
+    parser.add_argument('--detach', action='store_true', help='return at once; keep running after the caller ends its turn')
+    parser.add_argument('--to', default=os.environ.get('ORCA_TERMINAL_HANDLE'),
+                        help='Orca recipient (default: this terminal). run:<id> and dispatch:<id> also work')
+    parser.add_argument('--no-notify', action='store_true')
+    parser.add_argument('--title', help='short label shown in Orca (default: the command name)')
+    parser.add_argument('--dir', type=Path, help='run directory (default: a new private folder under the temp dir)')
+    args = parser.parse_args(argv[:split])
+    command = argv[split + 1:]
+    if not command:
+        sys.exit('STOP: give a command after --')
+    run_id = args.dir.name if args.dir and os.environ.get('RUN_NOTIFY_CHILD') else None
+    run_id = run_id or datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + secrets.token_hex(3)
+    run_dir = args.dir or Path(tempfile.gettempdir()) / 'agent-runs' / run_id
+    detached_child = os.environ.get('RUN_NOTIFY_CHILD') == run_dir.as_posix()
+    run_dir.mkdir(parents=True, mode=0o700, exist_ok=detached_child)
+    title = args.title or f'{harness_of(command)} {run_id}'
+
+    if args.detach:
+        child = [sys.executable, os.path.abspath(__file__), '--dir', str(run_dir), '--title', title]
+        child += ['--no-notify'] if args.no_notify else (['--to', args.to] if args.to else [])
+        with open(run_dir / 'runner.log', 'w', encoding='utf-8') as log:
+            subprocess.Popen(child + ['--'] + command, start_new_session=True,
+                             env={**os.environ, 'RUN_NOTIFY_CHILD': run_dir.as_posix()},
+                             stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+        print(json.dumps({'run_id': run_id, 'run_dir': str(run_dir), 'detached': True}, ensure_ascii=False))
+        return 0
+
+    harness = harness_of(command)
+    started = datetime.now(timezone.utc).isoformat()
+    record = {'run_id': run_id, 'harness': harness, 'command': command[0], 'started_at': started}
+    write_atomic(run_dir / 'running.json', record)
+    out_path, err_path = run_dir / 'stdout.txt', run_dir / 'stderr.txt'
+    try:
+        with open(out_path, 'w', encoding='utf-8') as out, open(err_path, 'w', encoding='utf-8') as err:
+            proc = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=out, stderr=err)
+        code, launch_error = proc.returncode, None
+    except OSError as exc:
+        code, launch_error = 127, str(exc)
+    status = read_status(harness, out_path.read_text(encoding='utf-8', errors='replace')) if not launch_error else None
+    ok = (code == 0 and (status is None or status['ok'])) if not launch_error else False
+    record.update({'ended_at': datetime.now(timezone.utc).isoformat(), 'exit_code': code,
+                   'launch_error': launch_error, 'harness_status': status, 'ok': ok,
+                   'stdout': str(out_path), 'stderr': str(err_path)})
+    write_atomic(run_dir / 'completion.json', record)
+    (run_dir / 'running.json').unlink(missing_ok=True)
+    if not args.no_notify:
+        record['notify'] = notify(args.to, title, ok, run_dir)
+        write_atomic(run_dir / 'completion.json', record)
+    print(json.dumps({'run_id': run_id, 'run_dir': str(run_dir), 'exit_code': code, 'ok': ok}, ensure_ascii=False))
+    return code
+
+
+if __name__ == '__main__':
+    sys.exit(main())

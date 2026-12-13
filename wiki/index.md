@@ -23,6 +23,7 @@
 - [OrcaのCodex workerの権限と依頼文の長さ（2026-12-13）](verification/2026-12-13-orca-codex-permissions.md)
 - [prompt-auditによる指示の監査と、返答が英語になる原因（2026-12-13）](verification/2026-12-13-prompt-audit-and-language.md)
 - [ClaudeとCodexのどちらを窓口にしてもワークフローが進むかの確認（2026-12-13）](verification/2026-12-13-entry-point-check.md)
+- [単発実行とOrca workerの完了通知の確認（2026-12-13）](verification/2026-12-13-completion-notify.md)
 - [更新履歴](log.md)
 
 個別ページは確認日・対象バージョン・根拠・観測/仮説の区別を記載する。資料確認・小規模な実測・運用上の仮説を分け、統合試験の範囲は各ページに記載する。
