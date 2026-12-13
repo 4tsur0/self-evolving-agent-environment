@@ -1,0 +1,7 @@
+{
+  "path": "src/click/core.py",
+  "override": "Option.resolve_envvar_value",
+  "base": "Parameter.resolve_envvar_value",
+  "guard": "allow_from_autoenv",
+  "explicit_first": true
+}

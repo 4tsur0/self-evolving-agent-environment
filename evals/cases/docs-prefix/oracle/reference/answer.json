@@ -1,0 +1,6 @@
+{
+  "path": "docs/options.rst",
+  "parameter": "auto_envvar_prefix",
+  "example": "WEB_RUN_SERVER_HOST",
+  "derived": "APP_SYNC_FILES_TARGET_DIR"
+}

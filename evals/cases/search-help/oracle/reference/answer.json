@@ -1,0 +1,7 @@
+{
+  "caller": "Command.get_short_help_str",
+  "helper": "make_default_short_help",
+  "caller_path": "src/click/core.py",
+  "helper_path": "src/click/utils.py",
+  "default_limit": 45
+}

@@ -1,0 +1,8 @@
+{
+  "path": "docs/advanced.rst",
+  "settings": {
+    "ignore_unknown_options": true,
+    "allow_extra_args": true
+  },
+  "leftovers": "Context.args"
+}

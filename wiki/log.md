@@ -10,3 +10,6 @@
 - 2026-12-13 · [retry-traceでの指示の詳しさ比較](verification/2026-12-13-instruction-depth-retry-trace.md)を追加。54回中53回合格、失敗はLuna＋手順付きの2回。判定規則により既定は短い指示のまま。
 - 2026-12-13 · [retry-traceの記録](verification/2026-12-13-instruction-depth-retry-trace.md)を訂正（実行は4並列）し、6.2 Solの再接続の調査を追加。並列で動く6.2 Solが多いときだけ起き、Astraでは起きない（相関、未検証）。
 - 2026-12-13 · [Codexの同時実行数](verification/2026-12-13-codex-concurrency.md)を追加。9構成とも4本まで再接続・遅延なし、`max_parallel: 4` を構成ごとに記録。6.2 Solの再接続は再現せず時間帯依存の可能性。Lunaは短い指示でも同じ誤りで不合格があり、前回の結論を訂正。
+
+- 2026-12-13 · [OrcaブラウザーとComputer Useの起動確認](verification/2026-12-13-orca-browser-computer-use.md)
+- 2026-12-13 · [汎用コーディング10課題の最小構成と全9構成の比較](verification/2026-12-13-generic-task-min-config.md)

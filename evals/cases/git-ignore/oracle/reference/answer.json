@@ -1,0 +1,13 @@
+{
+  "ignored": [
+    "build/out",
+    "x.tmp",
+    "lib/cache/keep.tmp",
+    "lib/a.tmp"
+  ],
+  "visible": [
+    "lib/build/out",
+    "keep.tmp",
+    "lib/debug.tmp"
+  ]
+}

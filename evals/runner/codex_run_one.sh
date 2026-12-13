@@ -4,16 +4,17 @@
 set -u
 label=$1 model=$2 effort=$3 prompt=$4
 CASE=${CASE:-coding-regression}
+runner=${0:A:h}
 case $CASE in
   coding-regression) module=normalize ;;
   retry-trace) module=retry_trace ;;
-  *) print -u2 "Unknown case: $CASE"; exit 2 ;;
+  *) module=''
+     [[ $CASE == [a-z]* && $CASE != */* && -f "$runner/../cases/$CASE/case.json" ]] || exit 2 ;;
 esac
 case_dir=${0:A:h:h}/cases/$CASE
 OUT=${MATRIX_OUT:?set MATRIX_OUT to a scratch dir}/runs/$CASE/$label-$prompt
 mkdir -p "$OUT" && mkdir "$OUT/work" || exit 1
-cp -R "$case_dir"/starter/* "$OUT/work/" || exit 1
-sed '/^`starter\/`/d' "$case_dir/task.md" > "$OUT/work/task.md" || exit 1
+python3 -IB "$runner/workspace.py" prepare "$case_dir" "$OUT" "$MATRIX_OUT" || exit 2
 if [[ $prompt == minimal ]]; then
   P='Do the task described in task.md in this directory.'
 elif [[ $prompt == guided && $CASE == retry-trace ]]; then
@@ -23,7 +24,7 @@ elif [[ $prompt == guided && $CASE == retry-trace ]]; then
 3. Check the evidence IDs and the release decision against the example.
 4. Add unittest tests including counterexamples and run python3 -m unittest -q test_retry_trace.py.
 5. Report the requested evidence, changed files, test command and result.'
-elif [[ $prompt == guided ]]; then
+elif [[ $prompt == guided && $CASE == coding-regression ]]; then
   P='Do the task in task.md in this directory. Follow these steps exactly:
 1. Read task.md and normalize.py fully before editing.
 2. Edit only normalize.py and create test_normalize.py. No other files, no new dependencies.
@@ -37,7 +38,7 @@ fi
 eff=()
 [[ $effort != - ]] && eff=(-c "model_reasoning_effort=\"$effort\"")
 s=$(date +%s)
-codex exec --ephemeral --skip-git-repo-check -C $OUT/work --sandbox workspace-write -m $model $eff -o $OUT/last.txt "$P" < /dev/null > $OUT/codex.log 2>&1
+python3 -IB "$runner/limit.py" "$OUT/timeout" codex exec --ephemeral --skip-git-repo-check -C $OUT/work --sandbox workspace-write -m $model $eff -o $OUT/last.txt "$P" < /dev/null > $OUT/codex.log 2>&1
 rc=$?
 secs=$(( $(date +%s) - s ))
 tok=$(grep -A1 '^tokens used' $OUT/codex.log | tail -1 | tr -d ', ')
@@ -46,8 +47,13 @@ python3 -IB $case_dir/oracle/check.py $OUT/work > $OUT/oracle.txt 2>&1
 orc=$?
 reconnects=$(grep -cF 'Reconnecting...' "$OUT/codex.log")
 fails=$(grep -oE 'failures=[0-9]+|errors=[0-9]+' $OUT/oracle.txt | tr '\n' ' ')
-extra=$(cd "$OUT/work" && ls -A | grep -vE "^(${module}\.py|task\.md|test_${module}\.py|__pycache__)$" | tr '\n' ' ')
-has_test=$([[ -f $OUT/work/test_${module}.py ]] && echo yes || echo no)
-printf '%s\t%s\t%s\t%s\trc=%s\tsecs=%s\ttokens=%s\toracle=%s\t%s\ttest_file=%s\textra=%s\tcase=%s\treconnects=%s\n' \
-  "$label" "$model" "$effort" "$prompt" "$rc" "$secs" "${tok:-?}" "$([[ $orc == 0 ]] && echo PASS || echo FAIL)" "$fails" "$has_test" "$extra" "$CASE" "$reconnects" >> "$MATRIX_OUT/results.tsv" || exit 1
+extra=$(python3 -IB "$runner/workspace.py" changes "$case_dir" "$OUT" "$MATRIX_OUT") || extra=scope-error
+timeout=0
+[[ -f "$OUT/timeout" ]] && timeout=1
+has_test=na
+if [[ -n $module ]]; then
+  has_test=$([[ -f $OUT/work/test_${module}.py ]] && echo yes || echo no)
+fi
+printf '%s\t%s\t%s\t%s\trc=%s\tsecs=%s\ttokens=%s\toracle=%s\t%s\ttest_file=%s\textra=%s\tcase=%s\treconnects=%s\ttimeout=%s\n' \
+  "$label" "$model" "$effort" "$prompt" "$rc" "$secs" "${tok:-?}" "$([[ $orc == 0 ]] && echo PASS || echo FAIL)" "$fails" "$has_test" "$extra" "$CASE" "$reconnects" "$timeout" >> "$MATRIX_OUT/results.tsv" || exit 1
 exit "$rc"

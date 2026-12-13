@@ -18,3 +18,6 @@
 - [更新履歴](log.md)
 
 個別ページは確認日・対象バージョン・根拠・観測/仮説の区別を記載する。資料確認・小規模な実測・運用上の仮説を分け、統合試験の範囲は各ページに記載する。
+
+- 2026-12-13 · [OrcaブラウザーとComputer Useの起動確認](verification/2026-12-13-orca-browser-computer-use.md)
+- 2026-12-13 · [汎用コーディング10課題の最小構成と全9構成の比較](verification/2026-12-13-generic-task-min-config.md)

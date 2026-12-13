@@ -1,0 +1,1 @@
+Accept a retry delay in integer seconds exactly when 3 <= delay < 30.

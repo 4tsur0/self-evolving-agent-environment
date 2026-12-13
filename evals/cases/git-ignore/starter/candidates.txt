@@ -1,0 +1,7 @@
+build/out
+lib/build/out
+x.tmp
+keep.tmp
+lib/debug.tmp
+lib/cache/keep.tmp
+lib/a.tmp
