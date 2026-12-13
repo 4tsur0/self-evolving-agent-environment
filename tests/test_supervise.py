@@ -85,3 +85,54 @@ class Tripwires(Repo):
         self.save({"src/a.py": "x = 'unseen'\n"})
         self.assertIn("0 review signals", self.cli("tripwires", "--base", base, "--allow", "src/**/*.py"))
         self.cli("tripwires", "--base", "missing", status=2)
+
+
+class Claims(Repo):
+    def report(self, block, status=0):
+        path = self.repo / "report.md"
+        path.write_text("intro\n```claims\n" + block + "\n```\n")
+        return self.cli("claims", path, "--repo", self.repo, status=status, cwd=SCRIPTS)
+
+    def test_range_at_revision_and_distinct_matches(self):
+        rev = self.save({"a file": "first\nhello   there\nfriend\n"})
+        self.save({"a file": "different\n"})
+        out = self.report(f"""- claim: unchanged quotation
+  evidence: a file:2 @{rev}
+  quote: hello   there
+```
+prose
+```claims
+- claim: wraps a line
+  evidence: a file:2-3 @{rev}
+  quote: hello there friend""")
+        self.assertIn("1. exact", out)
+        self.assertIn("2. whitespace-normalized", out)
+
+    def test_bad_evidence(self):
+        self.save({"a": "first\nsecond\n"})
+        for evidence, reason in [("a:2 @HEAD", "quote not found"), ("a:1 @unknown", "unknown rev/path"),
+                                 ("absent:1 @HEAD", "unknown rev/path"), ("a:0 @HEAD", "invalid line range"),
+                                 ("a:1-3 @HEAD", "invalid line range"), ("a:2-1 @HEAD", "invalid line range"),
+                                 ("cmd: echo first", "invalid command"), ("url:", "invalid command")]:
+            with self.subTest(evidence=evidence):
+                out = self.report(f"- claim: c\n  evidence: {evidence}\n  quote: first", status=1)
+                self.assertIn(reason, out)
+
+    def test_no_execution_and_manual_review(self):
+        out = self.report("""- claim: command
+  evidence: cmd: touch INJECTED => exit 0
+  quote: done
+- claim: URL
+  url: https://example.invalid/page
+  quote: text""")
+        self.assertEqual(out.count("spot-check"), 2)
+        self.assertIn("touch INJECTED", out)
+        self.assertIn("https://example.invalid/page", out)
+        self.assertFalse((self.repo / "INJECTED").exists())
+
+    def test_missing_fields_and_missing_report(self):
+        out = self.report("- claim: a\n- claim: b\n  cmd: true => exit 0\n  quote:   ", status=1)
+        self.assertIn("missing evidence", out)
+        self.assertEqual(out.count("missing quote"), 2)
+        self.report("", status=1)
+        self.cli("claims", "missing.md", status=2)
