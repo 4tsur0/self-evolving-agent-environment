@@ -25,3 +25,4 @@
 - 2026-12-13 · [OrcaのCodex workerの権限](verification/2026-12-13-orca-codex-permissions.md)を確認。worktreeのコミットはCodexのサンドボックスでは許可できないため、実装workerはfull-accessのまま。読むだけの作業用に `codex exec -p review`（読み取り専用＋一時フォルダー）を追加。Orcaの前置きは約4,000文字で固定。
 - 2026-12-13 · 監督の仕組みが創造性を縛らないよう修正。新しいCodex（読み取り専用の `review`）の文言レビューで、事実の主張と提案の区別が無いことなど13箇所を指摘され、根拠は事実の主張だけに求め、方法は実装者に任せ、提案を歓迎する文言に変更。Codexの承認済みコマンド規則を43件から1件に整理（初期入力 67,151→61,983文字）。
 - 2026-12-13 · [prompt-auditと言語の記録](verification/2026-12-13-prompt-audit-and-language.md)を追加。ClaudeとCodexの指示を監査して6件を反映。長いセッションで返答が英語に寄る問題に一文を追加。自動モードでgitのadd・commit・pushを許可し、強制pushは禁止。
+- 2026-12-13 · READMEを現状に合わせて書き直し、Intent Workflow v5への言及と旧版の固定値ファイルを削除。`agent-project-init --replace` でクリーンインストール（退避してから置換、旧フォルダーは移動）を追加。[窓口の確認](verification/2026-12-13-entry-point-check.md)で、ClaudeとCodexのどちらからでも同じ流れで進むことを確認。

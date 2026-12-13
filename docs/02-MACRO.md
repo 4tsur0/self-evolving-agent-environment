@@ -24,7 +24,7 @@ Task/Job/Worker/Session/Workspace/Scheduleの管理。エージェントの推�
 ## A. Orca（採用済み）
 
 1. [公式repo](https://github.com/stablyai/orca) または [公式サイト](https://orca.dev/) から対象OSの正式リリースを確認して導入。初期設定で自動開始される外部連携を確認。
-2. Settings → Agents: Claude/Codex/Antigravityを認識。既存CLIの正式なパスと通常の引数を指定。手動の権限設定を選ぶ。Yolo/Full accessは採用しない。別のチャット権限設定やBot単位の権限も確認。
+2. Settings → Agents: Claude/Codex/Antigravityを認識。既存CLIの正式なパスと通常の引数を指定。権限は「エージェントごと」に5段階（own・ask・accept-edits・auto・full-access）から選ぶ。2026-12-13時点ではCodexの実装workerにfull-accessを使っている（worktreeでのコミットがCodexのサンドボックスでは許可できないため。[記録](../wiki/verification/2026-12-13-orca-codex-permissions.md)）。読むだけの作業は `codex exec -p review` で行う。別のチャット権限設定やBot単位の権限も確認。
 3. Chat/BotsのLook around、Memory upkeepは初期OFF（Wikiの重複・利用枠消費を避ける）。自動課金、未承認MCP、外部コネクタを有効にしない。
 4. テストrepoで各CLIを起動し、Plannotator往復、実モデルとEffort、認証、サンドボックスを確認。`orca status --json` は稼働中のOrcaに接続する。
 5. Orchestrationは実験機能。公開資料ではExperimental設定を有効にする手順がある一方、パネル/切替が一時利用できないと記載されている。導入版で利用可能な場合だけ使用。使えなければOrcaの通常セッションとworktreeを利用する。非公開設定や制限を回避しない。
@@ -42,7 +42,7 @@ orca orchestration worker-start --task TASK_ID --worktree current --agent codex 
 
 `current` は単一writerまたは読み取り作業だけにする。並列writerは人間が用意した別workspaceを選ぶ。自動worktree trust/setup scriptの挙動が管理要件と矛盾する場合は使わない。Antigravityの遠隔workerは公式資料で制約があるため、まずローカルで検証。旧 `run` / `run-stop` は現行で動作しないと明記されているので使わない。
 
-**待機中の表示**（2026-12-13確認）　worker-startの後に親はターンを終えるため、Orcaでは親が「完了」に見えるが、workerは動いている。実際の状態は `orca orchestration worker-list` で確かめる。親は待つ間、`orca terminal rename --terminal "$ORCA_TERMINAL_HANDLE" --title "待機中: …"` でタブ名に状態を出せる（`--terminal` を省くと `no_active_terminal` で失敗）。依頼は作成と同時に配送され（createdAtとdispatchedAtが同時刻）、遅く感じる主な原因は親が指示書を書く時間とworkerの起動、完了通知が親の手が空いたときに届く仕組み。完了したworkerの端末は `reclaimable` として残る。Orcaに表示されるタスク名・タブ名・完了報告は日本語で書く（共通指示の「Language」）。
+**待機中の表示**（2026-12-13確認）　worker-startの後に親はターンを終えるため、Orcaでは親が「完了」に見えるが、workerは動いている。実際の状態は `orca orchestration worker-list` で確かめる。親は待つ間、`orca terminal rename --terminal "$ORCA_TERMINAL_HANDLE" --title "待機中: …"` でタブ名に状態を出せる（`--terminal` を省くと `no_active_terminal` で失敗）。依頼は作成と同時に配送され（createdAtとdispatchedAtが同時刻）、遅く感じる主な原因は親が指示書を書く時間とworkerの起動、完了通知が親の手が空いたときに届く仕組み。workerが完了すると、Orcaが親の端末に「You have 1 orchestration message. Run `orca orchestration check ...`」を送り、親は自動で再開する（2026-12-13のセッションで繰り返し確認。`claude -p` や `codex exec` の非対話実行では届かない）。完了したworkerの端末は `reclaimable` として残る。Orcaに表示されるタスク名・タブ名・完了報告は日本語で書く（共通指示の「Language」）。
 
 ブランチとworktreeは増やしすぎない（共通指示の「Branch hygiene」）。
 
