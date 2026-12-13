@@ -136,3 +136,55 @@ prose
         self.assertEqual(out.count("missing quote"), 2)
         self.report("", status=1)
         self.cli("claims", "missing.md", status=2)
+
+
+class FailFirst(Repo):
+    def setUp(self):
+        super().setUp()
+        self.base = self.save({"value.py": "value = 1\n", "test_value.py": "assert True\n"})
+        self.head = self.save({"value.py": "value = 2\n", "tests/input": "2",
+                               "test_value.py": """from pathlib import Path
+from value import value
+assert not Path("leftover").exists()
+Path("leftover").touch()
+assert value == int(Path("tests/input").read_text()), "wrong value"
+print("passed")
+"""})
+
+    def trial(self, *command, tests=("test_value.py", "tests/input"), status=0):
+        before = self.git("worktree", "list", "--porcelain")
+        out = self.cli("fail_first", "--base", self.base, "--head", self.head,
+                       "--tests", *tests, "--", *command, status=status)
+        self.assertEqual(self.git("worktree", "list", "--porcelain"), before)
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        return out
+
+    def test_red_then_green_uses_head_tests_and_fresh_trees(self):
+        out = self.trial(sys.executable, "test_value.py")
+        self.assertIn(f"base {self.base[:12]} => exit 1", out)
+        self.assertIn("AssertionError: wrong value", out)
+        self.assertIn(f"head {self.head[:12]} => exit 0", out)
+        self.assertIn("passed", out)
+
+    def test_both_codes_and_tail_on_failure(self):
+        for code in (0, 7):
+            out = self.trial(sys.executable, "-c",
+                             f"print('discard'); print('keep\\n' * 20); exit({code})", status=1)
+            self.assertEqual(out.count(f"=> exit {code}"), 2)
+            self.assertIn("keep", out)
+            self.assertNotIn("discard", out)
+
+    def test_errors_clean_up_and_reject_invalid_paths(self):
+        self.trial("nonexistent-test-command", status=2)
+        for path in ("missing", "../value.py", str(self.repo / "value.py"), "tests"):
+            self.trial(sys.executable, "-c", "pass", tests=(path,), status=2)
+
+    def test_no_write_through_base_symlink(self):
+        with tempfile.TemporaryDirectory() as outside:
+            link = self.repo / "alias"
+            link.symlink_to(outside)
+            self.base = self.save({"other": ""})
+            link.unlink()
+            self.head = self.save({"alias/test.py": "assert False\n"})
+            self.trial(sys.executable, "-c", "pass", tests=("alias/test.py",), status=2)
+            self.assertFalse((Path(outside) / "test.py").exists())
