@@ -86,6 +86,12 @@ class Tripwires(Repo):
         self.assertEqual({f["line"]: f["match"] for f in flags if "match" in f},
                          {1: "tests/test_x.py", 2: "fixtures/input.txt"})
 
+    def test_spec_document_and_package_metadata_do_not_count_as_tests(self):
+        base = self.save({"package.json": '{"name":"package-name"}'})
+        self.save({"docs/spec.md": "Requirements", "src/a.py": 'name = "package-name"'})
+        out = self.cli("tripwires", "--base", base, "--json")
+        self.assertEqual(json.loads(out)["flags"], [])
+
     def test_clean_human_summary_and_invalid_rev(self):
         base = self.save({"src/a.py": "x = 1\n"})
         self.save({"src/a.py": "x = 'unseen'\n"})

@@ -17,7 +17,7 @@ MARKER = re.compile(
     r"|\b(?:skip|only|todo)\s*:\s*(?!false\b)\S"
 )
 ASSERT = re.compile(r"\b(?:assert(?:[A-Z_]\w*)?|expect|should|fail)\b")
-STRING = re.compile(r"""(["'`])((?:\\.|(?!\1).)*?)\1""")
+STRING = re.compile(r"""(["'`])((?:\\.|(?!\1)[^\\])*?)\1""")
 
 
 def category(path):
@@ -36,8 +36,11 @@ def category(path):
             name.startswith((".mocharc", "jest.config", "vitest.config", "playwright.config",
                              "cypress.config", "karma.conf", "vite.config"))):
         return "test-config"
-    if (set(dirs) & {"tests", "test", "__tests__", "spec", "specs", "e2e"}
-            or re.search(r"(^|[._-])(tests?|specs?)([._-]|$)", name)
+    if set(dirs) & {"tests", "test", "__tests__", "spec", "specs", "e2e"}:
+        return "test"
+    if name.endswith((".md", ".rst", ".txt")):
+        return None
+    if (re.search(r"(^|[._-])(tests?|specs?)([._-]|$)", name)
             or (name.startswith("test") and name.endswith(".py"))
             or name.endswith(("test.java", "tests.cs", "test.kt"))):
         return "test"
@@ -65,7 +68,7 @@ def overlaps(head, literals):
     for ref in matches.split("\0")[:-1]:
         path = ref.removeprefix(head + ":")
         kind = category(path)
-        if kind in {"test", "fixture", "snapshot", "test-config"}:
+        if kind in {"test", "fixture", "snapshot"} or path.endswith("conftest.py"):
             contents = git("show", "--no-textconv", ref)
             values = {m[2] for line in contents.splitlines() for m in STRING.finditer(line)}
             for value in list(literals):
