@@ -33,6 +33,7 @@
     "short_readonly_route": "codex-exec",
     "plugin": "on-demand-review-only",
     "revisit": "when subscription quotas or prices change",
-    "decided_at": "2026-12-12"
+    "decided_at": "2026-12-13",
+    "delegate_when": "expected savings exceed spec, handoff and review cost; small reads, short edits and context-dependent work stay with the parent"
   }
 }

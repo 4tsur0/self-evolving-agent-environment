@@ -1,6 +1,6 @@
 ---
 name: routine-check
-description: 指定済みのファイルから、判定条件が明確な事実を抽出するとき。
+description: 判定条件が明確な事実を多数のファイルから抽出し、親が直接読むより効率がよいとき。
 model: claude-sonnet-5-5
 effort: medium
 tools: Read, Glob, Grep

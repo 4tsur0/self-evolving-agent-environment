@@ -1,6 +1,6 @@
 ---
 name: goal-review
-description: 複数の資料を突き合わせ、指定された問いを独立に検証するとき。
+description: 親の文脈を持ち込まずに独立に検証する価値があり、親が直接読むより効率がよいとき。
 model: claude-opus-5-5
 effort: medium
 tools: Read, Glob, Grep

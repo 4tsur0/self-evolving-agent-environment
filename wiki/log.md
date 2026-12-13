@@ -14,3 +14,4 @@
 - 2026-12-13 · [OrcaブラウザーとComputer Useの起動確認](verification/2026-12-13-orca-browser-computer-use.md)
 - 2026-12-13 · [汎用コーディング10課題の最小構成と全9構成の比較](verification/2026-12-13-generic-task-min-config.md)
 - 2026-12-13 · [3社の公式指針](../docs/qualification/official-model-guidance-2026-12-13.md)を整理し、モデル選択と指示の厚さに反映。
+- 2026-12-13 · 委譲の条件を「親が続けるより効率がよいと見込めるときだけ（受け渡し・説明し直し・確認の負担を含む）、強制も禁止もしない」に統一。常時読み込む指示と役割の説明文を置換のみで更新（行数増なし）。
