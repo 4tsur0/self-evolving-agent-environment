@@ -16,6 +16,7 @@
 - [予備試験: 指示の詳しさ×Codexのモデル・Effort（2026-12-13）](verification/2026-12-13-instruction-depth-pilot.md)
 - [指示の詳しさ×Codexのモデル・Effort: retry-trace 54回（2026-12-13）](verification/2026-12-13-instruction-depth-retry-trace.md)
 - [Codexのモデル・Effort別の同時実行数（2026-12-13）](verification/2026-12-13-codex-concurrency.md)
+- [同じ仕様のWebアプリをOpus 5.5とAstraで作った比較（2026-12-13）](verification/2026-12-13-ui-build-opus-vs-astra.md)
 - [更新履歴](log.md)
 
 個別ページは確認日・対象バージョン・根拠・観測/仮説の区別を記載する。資料確認・小規模な実測・運用上の仮説を分け、統合試験の範囲は各ページに記載する。
