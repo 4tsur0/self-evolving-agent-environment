@@ -24,3 +24,4 @@
 - 2026-12-13 · 委譲の監督の仕組みを追加（[docs/09](../docs/09-SUPERVISION.md)、scripts/supervise、templates/supervision）。Astraの既定をHighに、「最小限」を必要十分の意味に、根拠付きの主張と修正前後のテストを指示に追加。Codexの文脈を272,000に固定。[試行](verification/2026-12-13-supervision-pilot.md)は逸脱なし、陰性対照で4種の近道を検出。
 - 2026-12-13 · [OrcaのCodex workerの権限](verification/2026-12-13-orca-codex-permissions.md)を確認。worktreeのコミットはCodexのサンドボックスでは許可できないため、実装workerはfull-accessのまま。読むだけの作業用に `codex exec -p review`（読み取り専用＋一時フォルダー）を追加。Orcaの前置きは約4,000文字で固定。
 - 2026-12-13 · 監督の仕組みが創造性を縛らないよう修正。新しいCodex（読み取り専用の `review`）の文言レビューで、事実の主張と提案の区別が無いことなど13箇所を指摘され、根拠は事実の主張だけに求め、方法は実装者に任せ、提案を歓迎する文言に変更。Codexの承認済みコマンド規則を43件から1件に整理（初期入力 67,151→61,983文字）。
+- 2026-12-13 · [prompt-auditと言語の記録](verification/2026-12-13-prompt-audit-and-language.md)を追加。ClaudeとCodexの指示を監査して6件を反映。長いセッションで返答が英語に寄る問題に一文を追加。自動モードでgitのadd・commit・pushを許可し、強制pushは禁止。

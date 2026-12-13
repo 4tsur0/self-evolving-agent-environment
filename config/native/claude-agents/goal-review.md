@@ -1,6 +1,6 @@
 ---
 name: goal-review
-description: 親の文脈を持ち込まずに独立に検証する価値があり、親が直接読むより効率がよいとき。
+description: 親の文脈を持ち込まずに独立に検証する価値があり、親が直接読むより効率がよいとき。指定範囲を読み取り専用で調べ、受入条件ごとの充足・根拠の位置・未確認点を返す。編集や外部への確認が要る検証には使わない。
 model: claude-opus-5-5
 effort: medium
 tools: Read, Glob, Grep

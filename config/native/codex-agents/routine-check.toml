@@ -1,5 +1,5 @@
 name = "routine-check"
-description = "判定条件が明確な事実を多数のファイルから抽出し、親が直接読むより効率がよいとき。"
+description = "判定条件が明確な事実を多数のファイルから抽出し、親が直接読むより効率がよいとき。条件ごとに合格／不合格／未確認とファイル・行番号を1行で返す。解釈や判断が要る検証には使わない。"
 model = "gpt-6.2-sol"
 model_reasoning_effort = "low"
 developer_instructions = """

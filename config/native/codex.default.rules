@@ -1,0 +1,10 @@
+# Copy to ~/.codex/rules/default.rules. Codex appends approved prefixes here; prune one-off entries.
+prefix_rule(pattern=["rtk", "mise", "exec", "--", "python", "-m", "unittest", "discover", "-s", "tests"], decision="allow")
+prefix_rule(pattern=["git", "add"], decision="allow")
+prefix_rule(pattern=["git", "commit"], decision="allow")
+prefix_rule(pattern=["git", "push"], decision="allow")
+prefix_rule(pattern=["rtk", "git", "add"], decision="allow")
+prefix_rule(pattern=["rtk", "git", "commit"], decision="allow")
+prefix_rule(pattern=["rtk", "git", "push"], decision="allow")
+prefix_rule(pattern=["git", "push", ["--force", "-f", "--force-with-lease"]], decision="forbidden")
+prefix_rule(pattern=["rtk", "git", "push", ["--force", "-f", "--force-with-lease"]], decision="forbidden")
