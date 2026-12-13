@@ -14,6 +14,7 @@
 - [検証記録: Claude Code・Codex相互呼び出しと最小起動（2026-12-12）](verification/2026-12-12-claude-codex-routes.md)
 - [予備試験: 指示の詳しさ×Codexのモデル・Effort（2026-12-13）](verification/2026-12-13-instruction-depth-pilot.md)
 - [指示の詳しさ×Codexのモデル・Effort: retry-trace 54回（2026-12-13）](verification/2026-12-13-instruction-depth-retry-trace.md)
+- [Codexのモデル・Effort別の同時実行数（2026-12-13）](verification/2026-12-13-codex-concurrency.md)
 - [更新履歴](log.md)
 
 個別ページは確認日・対象バージョン・根拠・観測/仮説の区別を記載する。資料確認・小規模な実測・運用上の仮説を分け、統合試験の範囲は各ページに記載する。

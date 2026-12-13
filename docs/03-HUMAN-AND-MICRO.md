@@ -79,6 +79,8 @@ claude plugin disable codex@openai-codex   # 既定OFF
 | `codex exec` | 短い読むだけの照会 | 成功、79秒、Codex側で約4.2万トークン。`-o` の最終回答だけ（約2.1KB）を読む。Claudeのターンはその間待つ |
 | codex-plugin-cc | 対話中に `/codex:review` を使いたいとき（既定OFF） | 失敗。読むだけのサンドボックスでgitの一時キャッシュへの書き込みが拒否され、17秒で停止。`/codex:rescue` は転送役のClaudeサブエージェントの分だけClaudeの消費も増える |
 
+**同時実行数**　同じモデル・Effortの `codex exec` やOrcaのworkerを並べるときは、`config/models.json` の各プロファイルの `max_parallel` を上限にする。値はモデル・Effortごとに実測して決め、一律にしない。2026-12-13は試験した9構成とも4本まで遅延・再接続がなかった（[記録](../wiki/verification/2026-12-13-codex-concurrency.md)、再測定は `evals/runner/codex_concurrency.sh`）。値のないプロファイルは1本から始める。`Reconnecting...` が出たら、その時間帯はそのモデルを1本に下げる。Codexの `[agents] max_concurrent_threads_per_session` は1セッション内のサブエージェント数の上限で、これとは別。
+
 ### 文脈を渡す委譲と独立レビュー
 
 - 文脈を渡す委譲: 目的、制約、証拠の場所をspecやプロンプトに明示して渡す。続きを頼むなら同じworkerへ `send`、`/codex:rescue --resume`、`codex exec resume`。Claudeのセッションの文脈をそのまま渡すときは `/codex:transfer`。

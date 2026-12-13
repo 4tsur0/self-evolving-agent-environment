@@ -35,7 +35,9 @@
       "model": "gpt-6.3-astra",
       "effort": "low",
       "purpose": "簡潔な質問・限定調査",
-      "status": "candidate"
+      "status": "candidate",
+      "max_parallel": 4,
+      "max_parallel_basis": "2026-12-13 実測: 同じモデル・Effortを1〜4本同時に実行し、再接続0・終了値0・所要時間中央値は単独の1.5倍以内。5本以上は未検証。wiki/verification/2026-12-13-codex-concurrency.md"
     },
     {
       "id": "codex-6.3astra-medium",
@@ -43,7 +45,9 @@
       "model": "gpt-6.3-astra",
       "effort": "medium",
       "purpose": "通常の実装・調査・レビュー",
-      "status": "default"
+      "status": "default",
+      "max_parallel": 4,
+      "max_parallel_basis": "2026-12-13 実測: 同じモデル・Effortを1〜4本同時に実行し、再接続0・終了値0・所要時間中央値は単独の1.5倍以内。5本以上は未検証。wiki/verification/2026-12-13-codex-concurrency.md"
     },
     {
       "id": "codex-6.3astra-high",
@@ -51,7 +55,9 @@
       "model": "gpt-6.3-astra",
       "effort": "high",
       "purpose": "複雑な依存関係の調査",
-      "status": "candidate"
+      "status": "candidate",
+      "max_parallel": 4,
+      "max_parallel_basis": "2026-12-13 実測: 同じモデル・Effortを1〜4本同時に実行し、再接続0・終了値0・所要時間中央値は単独の1.5倍以内。5本以上は未検証。wiki/verification/2026-12-13-codex-concurrency.md"
     },
     {
       "id": "codex-6.3astra-xhigh",
@@ -91,7 +97,10 @@
       "model": "gpt-6.2-sol",
       "effort": "low",
       "purpose": "軽量調査",
-      "status": "candidate"
+      "status": "candidate",
+      "max_parallel": 4,
+      "max_parallel_basis": "2026-12-13 実測: 同じモデル・Effortを1〜4本同時に実行し、再接続0・終了値0・所要時間中央値は単独の1.5倍以内。5本以上は未検証。wiki/verification/2026-12-13-codex-concurrency.md",
+      "max_parallel_note": "2026-12-13 00:34〜01:07 の4並列実行では再接続が18回中11回出たが、同日の再測定では0回。時間帯依存の可能性があり、再接続が出たら1本に下げる。"
     },
     {
       "id": "codex-6.2sol-medium",
@@ -99,7 +108,10 @@
       "model": "gpt-6.2-sol",
       "effort": "medium",
       "purpose": "通常実装の比較対照。利用枠の効率を確認",
-      "status": "candidate"
+      "status": "candidate",
+      "max_parallel": 4,
+      "max_parallel_basis": "2026-12-13 実測: 同じモデル・Effortを1〜4本同時に実行し、再接続0・終了値0・所要時間中央値は単独の1.5倍以内。5本以上は未検証。wiki/verification/2026-12-13-codex-concurrency.md",
+      "max_parallel_note": "2026-12-13 00:34〜01:07 の4並列実行では再接続が18回中11回出たが、同日の再測定では0回。時間帯依存の可能性があり、再接続が出たら1本に下げる。"
     },
     {
       "id": "codex-6.2sol-xhigh",
@@ -107,7 +119,10 @@
       "model": "gpt-6.2-sol",
       "effort": "xhigh",
       "purpose": "高難度",
-      "status": "candidate"
+      "status": "candidate",
+      "max_parallel": 4,
+      "max_parallel_basis": "2026-12-13 実測: 同じモデル・Effortを1〜4本同時に実行し、再接続0・終了値0・所要時間中央値は単独の1.5倍以内。5本以上は未検証。wiki/verification/2026-12-13-codex-concurrency.md",
+      "max_parallel_note": "2026-12-13 00:34〜01:07 の4並列実行では再接続が18回中11回出たが、同日の再測定では0回。時間帯依存の可能性があり、再接続が出たら1本に下げる。"
     },
     {
       "id": "codex-6.1sol-low",
@@ -131,7 +146,9 @@
       "model": "gpt-6.1-sol",
       "effort": "xhigh",
       "purpose": "品質・保守性比較",
-      "status": "candidate"
+      "status": "candidate",
+      "max_parallel": 4,
+      "max_parallel_basis": "2026-12-13 実測: 同じモデル・Effortを1〜4本同時に実行し、再接続0・終了値0・所要時間中央値は単独の1.5倍以内。5本以上は未検証。wiki/verification/2026-12-13-codex-concurrency.md"
     },
     {
       "id": "codex-6.1terra",
@@ -140,7 +157,9 @@
       "effort": null,
       "purpose": "視覚・文書・実装の比較",
       "status": "candidate",
-      "note": "実機の /model で対応するEffortを確認してから選ぶ。"
+      "note": "実機の /model で対応するEffortを確認してから選ぶ。",
+      "max_parallel": 4,
+      "max_parallel_basis": "2026-12-13 実測: 同じモデル・Effortを1〜4本同時に実行し、再接続0・終了値0・所要時間中央値は単独の1.5倍以内。5本以上は未検証。wiki/verification/2026-12-13-codex-concurrency.md"
     },
     {
       "id": "codex-6luna",
@@ -149,7 +168,10 @@
       "effort": null,
       "purpose": "軽量処理を含む用途別の比較",
       "status": "candidate",
-      "note": "実機の /model で対応するEffortを確認してから選ぶ。"
+      "note": "実機の /model で対応するEffortを確認してから選ぶ。",
+      "max_parallel": 4,
+      "max_parallel_basis": "2026-12-13 実測: 同じモデル・Effortを1〜4本同時に実行し、再接続0・終了値0・所要時間中央値は単独の1.5倍以内。5本以上は未検証。wiki/verification/2026-12-13-codex-concurrency.md",
+      "max_parallel_note": "再接続・遅延はないが、3〜4本同時の回で合格が7回中3回に下がった（1〜2本では4/4）。並列との因果は未確認。"
     },
     {
       "id": "agy-hydrogen",
