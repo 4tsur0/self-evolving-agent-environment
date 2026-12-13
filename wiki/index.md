@@ -9,6 +9,7 @@
 - [環境設計の根拠](sources/unhobbling-agent-harnesses.md)
 - [候補台帳](../config/candidates.json)
 - [モデル・Effort・委譲の選択と根拠](models/current.md)
+- [3社の公式指針と手元の計測の比較（2026-12-13）](../docs/qualification/official-model-guidance-2026-12-13.md)
 - [Claude Code・Codexの連携、最小起動、worktreeでの受け渡し](harness/claude-codex-collaboration.md)
 - [モデル候補](../config/models.json)
 - [検証記録: Claude Code・Codex相互呼び出しと最小起動（2026-12-12）](verification/2026-12-12-claude-codex-routes.md)

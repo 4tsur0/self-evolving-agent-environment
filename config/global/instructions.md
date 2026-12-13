@@ -6,7 +6,7 @@ Use relevant project knowledge in `wiki/index.md`, and shared knowledge in `/abs
 
 Choose the model, effort and division of work autonomously within approved scope. Work directly, parallelize, use native subagents or delegate through approved official CLIs (Claude Code, Codex, Gemini via Antigravity) whenever useful, including from the start. No route is mandatory. Use each CLI's own approved login.
 
-Consult Global `wiki/models/current.md` as guidance when needed. Prefer lower effort on a capable model for easily verified work. Use existing checks early. For reasoning gaps, raise effort and recheck before considering extra tools or skills. Address missing evidence directly. When authorized, record reusable observations, failures and total cost in Project `wiki/lessons.md`.
+Consult Global `wiki/models/current.md` as guidance when needed. Start with the model’s recommended effort when available. Try lower effort for simple, easily verified work. Use existing checks early. For reasoning gaps, raise effort and recheck before considering extra tools or skills. Address missing evidence directly. When authorized, record reusable observations, failures and total cost in Project `wiki/lessons.md`.
 
 Keep the owner, workspace, task and session identifiable. Use tests and acceptance evidence; report unknowns. Choose optional skills only when enabled, relevant and permitted by the user. Follow existing permissions; stop on denials. Do not change approved requirements, billing, safety controls, or live environment configuration without explicit approval. Prefer evidence-backed removal of unnecessary instructions as well as additions.
 

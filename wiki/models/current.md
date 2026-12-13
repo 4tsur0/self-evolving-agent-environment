@@ -16,6 +16,14 @@
 
 **例**　複数モジュールのテストが落ちているとき、親が修正方針を考えながら、Sol Lowの子に最初の失敗と再現条件だけを調べてもらえる。調べる対象が既に分かっていれば親がそのまま読む。別の設計仮説を独立に検討する価値が高ければClaude CodeやGeminiを選べる。子にモデルとEffortを指定できる環境では両方を確認する。[Codexの継承](https://developers.openai.com/codex/subagents/)に任せると親と同じ設定になる場合があり、分担だけで低コストになる保証はない。
 
+## 公式の開始目安（2026-12-13）
+
+[モデル別の原文と実測の比較](../../docs/qualification/official-model-guidance-2026-12-13.md)。候補・保留・契約条件は従来どおり。API既定値をCLIに転記せず、実機で選べる範囲を確認する。
+
+- [Codex](https://developers.openai.com/codex/learn/best-practices)　通常は6.2 Sol、パッケージ横断は6.3 Astra。どちらもクライアント初期値から。6 Lunaは限定した反復作業でHigh開始推奨。6.1 Solは複雑な実装、Terraは画面・文章向き。明確な小仕事はLow、複雑な修正はMedium〜High、長期はXHighの実益を比較。
+- [Claude](https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/claude-prompting-best-practices)　5.5の実装はOpus・HaikuでMedium、Sonnetも仕様が明確ならMedium、長期・難問ならHigh。Haikuで検証漏れがあれば実行するチェックを指定。Fable 5.2は保留（APIでは対話実装Medium、長期High）。
+- [Antigravity](https://antigravity.google/docs/models/)　Gemini 4は保守にHydrogen、各段階で深い推論が必要ならNeon（Carbonは保留）。既定Medium。Highで足りない多段問題に限りNeon・HydrogenのExtraを比較。
+
 ## 根拠と限界
 
 - **資料**　[第三者比較](../../docs/qualification/codex-astra.md)ではMedium同士でAstraがModelDialの総合点で優勢、SolがCodex Radarの5課題で僅差で優勢。用途別の割当はまだ仮説。

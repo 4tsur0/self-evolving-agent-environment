@@ -94,7 +94,7 @@ Antigravityを他agentから利用する場合、Macroのworker/session、また
 
 ## モデルに合わせた指示の厚さ
 
-同じ調査でも、判断を任せる部分と手順を指定する部分を変える。どちらにも[目的、対象と権限、受入条件、必要な証拠、停止条件](autonomous-multi-agent-practices-v1.4.md#34-良い分割のための最小契約)を渡す。承認・契約内利用・データ境界を守り、拒否時は止める。以下は[比較する仮説](../evals/plan-instruction-depth.md)で、役割の追加や委譲は任意。
+[公式資料と実測](qualification/official-model-guidance-2026-12-13.md)を踏まえ、まず目的と合否を短く伝える。手順が必須のときや検証漏れが出たときに、その箇所だけ具体化する。どちらにも[目的、対象と権限、受入条件、必要な証拠、停止条件](autonomous-multi-agent-practices-v1.4.md#34-良い分割のための最小契約)を渡す。承認・契約内利用・データ境界を守り、拒否時は止める。以下は[比較する仮説](../evals/plan-instruction-depth.md)で、役割の追加や委譲は任意。
 
 | 渡し方 | 最初に試すモデル | 同じログ調査の依頼例 |
 |---|---|---|
