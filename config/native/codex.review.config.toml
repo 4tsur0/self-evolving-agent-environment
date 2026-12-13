@@ -1,0 +1,9 @@
+# Read-only work (reviews, research, cold reads): read anywhere, write only to the temp dir.
+# Use with: codex exec -p review ...  Has no effect unless selected.
+default_permissions = "review"
+
+[permissions.review]
+extends = ":read-only"
+
+[permissions.review.filesystem]
+"<realpath of $TMPDIR>/**" = "write"

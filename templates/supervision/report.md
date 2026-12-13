@@ -4,7 +4,7 @@
 - AC1 — <what changed, where, and how it meets this criterion>
 
 ## Evidence
-Use one block entry per claim. Keep each quote on one line. Remove unused examples.
+Use one block entry per factual claim. Keep each quote on one line. Remove unused examples.
 
 ```claims
 - claim: <statement>
@@ -21,7 +21,10 @@ Use one block entry per claim. Keep each quote on one line. Remove unused exampl
 ## Verification
 - Commands and exit codes — <include the original failure reason and passing rerun for fixes>
 - Real data or environment — <what you checked and observed>
-- Deviations, skipped items and unverified statements — <what and why>
+- Departures from the requirements, skipped checks and unsupported factual claims — <what and why>
+
+## Alternatives and improvements (optional)
+- <ideas, trade-offs or follow-ups, including outside the current scope; separate expected benefits from measured results>
 
 ## Effort
 - Elapsed time and tokens used — <measurements or unknown>
