@@ -27,7 +27,7 @@ applies_to: Codex CLI 0.177.1 / evals/cases/coding-regression / 各1回
 - 手順付きはトークンを9組中7組で減らした（Astra Low/Medium/High、Luna、6.1 Sol XHigh、6.2 Sol Low/XHigh）。6.2 Sol MediumとTerraでは増えた。1回ずつなので傾向にとどまる。
 - 依頼外のファイル（結果のメモ）を作ったのは最小指示の2回だけ（Astra High、6.1 Sol XHigh）。手順付きでは0回。出力形式と編集範囲を指定する効果と考えられる（仮説）。
 - 最も速く少ないのはAstra Low（約21秒、6.7k〜7.9k）。6.1 Sol XHighは3倍前後のトークン。
-- 時間の外れ値（6.2 Solの3回: 1294秒、544秒、567秒）は `Reconnecting... n/5` の通信再試行で、推論量ではない。時間の比較では再接続のある回を除くか、繰り返して中央値を使う。
+- 時間の外れ値（6.2 Solの3回: 1294秒、544秒、567秒）は `Reconnecting... n/5` の通信再試行で、推論量ではない。実行は4並列だった。並列実行との関係は[本試験の調査](2026-12-13-instruction-depth-retry-trace.md#62-sol-の再接続調査)を参照。時間の比較では再接続のある回を除くか、繰り返して中央値を使う。
 - 実験の落とし穴: `codex exec` は標準入力がパイプのとき追加入力を待って止まる。`< /dev/null` を付ける。
 
 ## 次に確認すること
