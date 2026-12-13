@@ -42,6 +42,8 @@ orca orchestration worker-start --task TASK_ID --worktree current --agent codex 
 
 `current` は単一writerまたは読み取り作業だけにする。並列writerは人間が用意した別workspaceを選ぶ。自動worktree trust/setup scriptの挙動が管理要件と矛盾する場合は使わない。Antigravityの遠隔workerは公式資料で制約があるため、まずローカルで検証。旧 `run` / `run-stop` は現行で動作しないと明記されているので使わない。
 
+**待機中の表示**（2026-12-13確認）　worker-startの後に親はターンを終えるため、Orcaでは親が「完了」に見えるが、workerは動いている。実際の状態は `orca orchestration worker-list` で確かめる。親は待つ間、`orca terminal rename --terminal "$ORCA_TERMINAL_HANDLE" --title "待機中: …"` でタブ名に状態を出せる（`--terminal` を省くと `no_active_terminal` で失敗）。依頼は作成と同時に配送され（createdAtとdispatchedAtが同時刻）、遅く感じる主な原因は親が指示書を書く時間とworkerの起動、完了通知が親の手が空いたときに届く仕組み。完了したworkerの端末は `reclaimable` として残る。Orcaに表示されるタスク名・タブ名・完了報告は日本語で書く（共通指示の「Language」）。
+
 ブランチとworktreeは増やしすぎない（共通指示の「Branch hygiene」）。
 
 - 続きの作業は今のworktreeとブランチで行う。新しいブランチやworktree（CLIの `--worktree`、Orcaの `new-child` / `new-top-level` を含む）は、人が頼んだときか、並行作業が衝突するときだけ作る。
