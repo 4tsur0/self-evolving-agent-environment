@@ -12,5 +12,6 @@
     "cc-plugin-plugin-authoring@builtin": false
   },
   "syncClaudeAiSkills": false,
-  "syncClaudeAiPlugins": false
+  "syncClaudeAiPlugins": false,
+  "language": "japanese"
 }
