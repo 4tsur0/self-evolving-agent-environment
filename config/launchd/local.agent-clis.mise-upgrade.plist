@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>local.agent-clis.mise-upgrade</string>
+  <!-- Upgrade the official agent CLIs to their newest release through mise, every 3 hours.
+       Install: sed "s|__MISE__|$(command -v mise)|;s|__HOME__|$HOME|g" this file > ~/Library/LaunchAgents/<name>.plist -->
+  <key>ProgramArguments</key>
+  <array><string>__MISE__</string><string>upgrade</string><string>agy</string><string>claude</string><string>codex</string></array>
+  <key>WorkingDirectory</key><string>__HOME__</string>
+  <key>StartInterval</key><integer>10800</integer>
+  <key>RunAtLoad</key><true/>
+  <key>LowPriorityIO</key><true/>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/mise-agent-clis-upgrade.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/mise-agent-clis-upgrade.log</string>
+</dict>
+</plist>

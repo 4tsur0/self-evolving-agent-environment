@@ -78,6 +78,7 @@ scripts/agent-project-init /path/to/project --replace --apply   # 退避して�
 | ローカルのハーネスと要求ランタイムの一覧 | `python3 -m controlplane inventory` |
 | miseが解決したプロジェクトの版 | `python3 -m controlplane runtimes` |
 | 過去の技術製品の採否と評価条件 | `python3 -m controlplane products` |
+| 公式CLI（agy・claude・codex）の新版確認と更新 | `mise run agent-clis:outdated`／`agent-clis:upgrade`。定期実行は `config/launchd/` の雛形を `~/Library/LaunchAgents/` に置く（3時間ごと） |
 | 単発実行（`claude -p`・`codex exec`・`agy`）の完了通知 | `scripts/run-notify --detach -- <コマンド>`（[02-MACRO](docs/02-MACRO.md)） |
 | 委譲した変更の検査 | `scripts/supervise/tripwires.py`、`claims.py`、`fail_first.py`（各 `--help`） |
 | Wikiのリンク確認 | `python3 scripts/check_wiki.py` |

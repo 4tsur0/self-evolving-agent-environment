@@ -27,3 +27,4 @@
 - 2026-12-13 · [prompt-auditと言語の記録](verification/2026-12-13-prompt-audit-and-language.md)を追加。ClaudeとCodexの指示を監査して6件を反映。長いセッションで返答が英語に寄る問題に一文を追加。自動モードでgitのadd・commit・pushを許可し、強制pushは禁止。
 - 2026-12-13 · READMEを現状に合わせて書き直し、Intent Workflow v5への言及と旧版の固定値ファイルを削除。`agent-project-init --replace` でクリーンインストール（退避してから置換、旧フォルダーは移動）を追加。[窓口の確認](verification/2026-12-13-entry-point-check.md)で、ClaudeとCodexのどちらからでも同じ流れで進むことを確認。
 - 2026-12-13 · `scripts/run-notify` を追加し、`claude -p`・`codex exec`・`agy` の単発実行が終わったら記録を書いてOrcaで起動元を起こすようにした。ClaudeとCodexのどちらがリードでも自動で再開することを[確認](verification/2026-12-13-completion-notify.md)。
+- 2026-12-13 · 公式CLI（agy・claude・codex）は常に最新版を使う方針に。miseには公開待機の設定は無く（`minimum_release_age` 未設定）、24時間は更新後に旧版を残す `upgrade.prune_after` だった。将来の待機設定から3つを除外し、claude 2.1.346・codex 0.177.4に更新。3時間ごとに `mise upgrade agy claude codex` を実行するlaunchdの雛形を追加し、利用者の承認で `~/Library/LaunchAgents/` に配置（Orcaの端末はBackgroundセッションのため読み込みは次回ログインかターミナル.appから）。

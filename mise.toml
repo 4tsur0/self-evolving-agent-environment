@@ -41,3 +41,13 @@ run = "skills list --json"
 
 [tasks."skills:check"]
 run = "skills check"
+
+[tasks."agent-clis:outdated"]
+description = "Show newer releases of the official agent CLIs (network)"
+dir = "{{env.HOME}}"
+run = "mise outdated agy claude codex"
+
+[tasks."agent-clis:upgrade"]
+description = "Upgrade the official agent CLIs to their newest release (network)"
+dir = "{{env.HOME}}"
+run = "mise upgrade agy claude codex"
