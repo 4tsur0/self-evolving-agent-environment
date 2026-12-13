@@ -1,7 +1,9 @@
 # Merge into the existing file only after confirming the model in your account.
 # Do not replace provider, sandbox, approval policy, hooks or managed config.
 model = "gpt-6.3-astra"
-model_reasoning_effort = "medium"
+model_reasoning_effort = "high"
+plan_mode_reasoning_effort = "high"
+model_context_window = 272000
 
 [agents]
 enabled = true

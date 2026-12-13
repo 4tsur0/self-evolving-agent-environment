@@ -1,6 +1,6 @@
 # 仕事に合わせたモデル・Effort・委譲の選び方
 
-2026-12-12 JST ｜ Codex CLI 0.177.1 ｜ 親の既定は **GPT-6.3 Astra Medium**。選択に迷うときに該当行だけ読む。[利用範囲](../../docs/autonomous-multi-agent-practices-v1.4.md#model-policy)と[設定候補](../../config/models.json)の中で、親が着手時にも途中でも選び直す。以下は初期仮説。タスク名だけで担当や手順は決まらない。
+2026-12-13 JST ｜ Codex CLI 0.177.1 ｜ 親の既定は **GPT-6.3 Astra High**（2026-12-13に利用者が決定。Low・Mediumは簡単な試作、検索・コマンド実行などすぐ確かめられる作業、範囲が明確なworker向け。不十分ならHighへ上げる）。選択に迷うときに該当行だけ読む。[利用範囲](../../docs/autonomous-multi-agent-practices-v1.4.md#model-policy)と[設定候補](../../config/models.json)の中で、親が着手時にも途中でも選び直す。以下は初期仮説。タスク名だけで担当や手順は決まらない。
 
 | 判断の手がかり | 試す価値のある選択 | 選び直す手がかり |
 |---|---|---|
@@ -23,6 +23,13 @@
 - [Codex](https://developers.openai.com/codex/learn/best-practices)　通常は6.2 Sol、パッケージ横断は6.3 Astra。どちらもクライアント初期値から。6 Lunaは限定した反復作業でHigh開始推奨。6.1 Solは複雑な実装、Terraは画面・文章向き。明確な小仕事はLow、複雑な修正はMedium〜High、長期はXHighの実益を比較。
 - [Claude](https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/claude-prompting-best-practices)　5.5の実装はOpus・HaikuでMedium、Sonnetも仕様が明確ならMedium、長期・難問ならHigh。Haikuで検証漏れがあれば実行するチェックを指定。Fable 5.2は保留（APIでは対話実装Medium、長期High）。
 - [Antigravity](https://antigravity.google/docs/models/)　Gemini 4は保守にHydrogen、各段階で深い推論が必要ならNeon（Carbonは保留）。既定Medium。Highで足りない多段問題に限りNeon・HydrogenのExtraを比較。
+
+## 必要十分の意味と時間の指示（2026-12-13）
+
+- 「最小限」は不要な説明を省くことで、急がせることや品質を下げることではない。求められる品質に応えられる最小のモデル・Effortを選ぶ。
+- じっくり実装する作業には「必要な時間をかけて仕上げ、確かめる」と伝える。Codexの責任者による助言として、「2分で」と「20分かけて丁寧に」で結果が変わるという二次報道がある（[記事](https://theindependentai.com/news/2026-12-13/time-budget-prompts-gpt-6-3)。公式ガイドには無い）。文言による途中終了の因果は未検証。
+- 公式の目安（[推論ガイド](https://developers.openai.com/api/docs/guides/reasoning?site_locale=en)）: Lowは道具の利用・計画・検索、Mediumは計画・複雑な推論・判断、Highは複雑なデバッグ、XHighは長時間の実行。第三者のベンチマーク（Artificial Analysis）では、AstraのLowとMediumの差が最も大きく、HighとXHighは同等。
+- 文脈: Codexの既定の文脈はAstraで272,000トークン（`~/.codex/models_cache.json` の `context_window`、[Codex models](https://learn.chatgpt.com/docs/models)）。API料金では1回の入力が272,000を超えるとその回全体が長文脈料金（[モデルカード](https://developers.openai.com/api/docs/models/gpt-6.3-astra?site_locale=en)）。ChatGPTログインの個人枠に同じ段差があるかは未確認。`model_context_window` を上げない。
 
 ## 根拠と限界
 

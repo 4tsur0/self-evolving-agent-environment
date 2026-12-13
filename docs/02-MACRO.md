@@ -37,7 +37,7 @@ orca skills get orchestration --full
 orca orchestration run-create --objective "Evaluate a disposable test task"
 orca orchestration task-create --task-title "Smoke test" --spec "Read the approved test input and return evidence; no external writes."
 # 対応するTask IDと実モデルを確認してから
-orca orchestration worker-start --task TASK_ID --worktree current --agent codex --model MODEL_ID --effort medium
+orca orchestration worker-start --task TASK_ID --worktree current --agent codex --model MODEL_ID --effort high
 ```
 
 `current` は単一writerまたは読み取り作業だけにする。並列writerは人間が用意した別workspaceを選ぶ。自動worktree trust/setup scriptの挙動が管理要件と矛盾する場合は使わない。Antigravityの遠隔workerは公式資料で制約があるため、まずローカルで検証。旧 `run` / `run-stop` は現行で動作しないと明記されているので使わない。

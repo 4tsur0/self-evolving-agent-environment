@@ -30,7 +30,7 @@ class CodexBaselineTest(unittest.TestCase):
         self.assertFalse(fragment['features']['memories'])
         self.assertFalse(fragment['memories']['generate_memories'])
         self.assertFalse(fragment['memories']['use_memories'])
-        self.assertEqual(defaults, [('gpt-6.3-astra', 'medium')])
+        self.assertEqual(defaults, [('gpt-6.3-astra', 'high')])
         self.assertEqual({p['model'] for p in profiles if 'astra' in p['model']},
                          {'gpt-6.3-astra'})
         expected = {

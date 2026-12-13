@@ -34,7 +34,7 @@
       "harness": "codex",
       "model": "gpt-6.3-astra",
       "effort": "low",
-      "purpose": "簡潔な質問・限定調査",
+      "purpose": "簡単な試作、探索・検索・コマンド実行などすぐ確かめられる作業",
       "status": "candidate",
       "max_parallel": 4,
       "max_parallel_basis": "2026-12-13 実測: 同じモデル・Effortを1〜4本同時に実行し、再接続0・終了値0・所要時間中央値は単独の1.5倍以内。5本以上は未検証。wiki/verification/2026-12-13-codex-concurrency.md"
@@ -44,8 +44,8 @@
       "harness": "codex",
       "model": "gpt-6.3-astra",
       "effort": "medium",
-      "purpose": "通常の実装・調査・レビュー",
-      "status": "default",
+      "purpose": "簡単な試作、範囲が明確なworker作業。不十分ならHighへ上げる",
+      "status": "candidate",
       "max_parallel": 4,
       "max_parallel_basis": "2026-12-13 実測: 同じモデル・Effortを1〜4本同時に実行し、再接続0・終了値0・所要時間中央値は単独の1.5倍以内。5本以上は未検証。wiki/verification/2026-12-13-codex-concurrency.md"
     },
@@ -54,8 +54,8 @@
       "harness": "codex",
       "model": "gpt-6.3-astra",
       "effort": "high",
-      "purpose": "複雑な依存関係の調査",
-      "status": "candidate",
+      "purpose": "通常の実装・調査・レビュー（既定、2026-12-13に利用者が決定）",
+      "status": "default",
       "max_parallel": 4,
       "max_parallel_basis": "2026-12-13 実測: 同じモデル・Effortを1〜4本同時に実行し、再接続0・終了値0・所要時間中央値は単独の1.5倍以内。5本以上は未検証。wiki/verification/2026-12-13-codex-concurrency.md"
     },

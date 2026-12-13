@@ -21,3 +21,4 @@
 - 2026-12-13 · Orcaの待機中の表示と依頼の遅れを確認し、docs/02に記録。Orcaに表示されるタスク名・タブ名・完了報告を日本語にする指示に更新。
 - 2026-12-13 · [全工程を1件通した記録](verification/2026-12-13-full-workflow-run.md)を追加。読む範囲の明示、実データでの確認、伏せすぎを既定にする規則、拒否時の停止を確認。
 - 2026-12-13 · [レビュー台帳](verification/review-ledger.md)を追加。workerが実データ・実環境で自己確認してから返し、独立レビューはリーダーが必要と判断したときに変更範囲へ絞って行う方針を、共通・Claude・Codexの指示に1行で追加。
+- 2026-12-13 · 委譲の監督の仕組みを追加（[docs/09](../docs/09-SUPERVISION.md)、scripts/supervise、templates/supervision）。Astraの既定をHighに、「最小限」を必要十分の意味に、根拠付きの主張と修正前後のテストを指示に追加。Codexの文脈を272,000に固定。[試行](verification/2026-12-13-supervision-pilot.md)は逸脱なし、陰性対照で4種の近道を検出。

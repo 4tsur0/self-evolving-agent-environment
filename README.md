@@ -59,6 +59,7 @@ python3 scripts/kit.py init-project --project /absolute/path/to/project --apply
 | [06-EVOLUTION](docs/06-EVOLUTION.md) | 定期ジョブ、A/B評価、採否、復元 |
 | [07-OPERATIONS](docs/07-OPERATIONS.md) | 安全・認証・運用・障害復旧 |
 | [08-ACCEPTANCE](docs/08-ACCEPTANCE.md) | 3社サブスク、統合動作、実機確認表 |
+| [09-SUPERVISION](docs/09-SUPERVISION.md) | 委譲した作業の監督（逸脱・根拠・修正の確認） |
 | [SOURCES](docs/SOURCES.md) | 公式資料・確認した仕様・未検証事項 |
 
 ## 管理ファイルと責任

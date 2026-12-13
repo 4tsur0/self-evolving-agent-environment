@@ -54,7 +54,7 @@ plannotator review --no-git-remote-check --json
 
 | 経路 | 使い方 | 向いている用途 |
 |---|---|---|
-| Orcaのworker（[実験機能](02-MACRO.md)、利用できる場合の既定） | `orca orchestration worker-start --environment local --worktree current --agent codex --model gpt-6.3-astra --effort medium --spec-file task.md`。`worker_done` で自動再開するかは導入版で確認する | 長い作業、並行作業、承認が必要な作業（承認はOrcaの画面で人間が行う） |
+| Orcaのworker（[実験機能](02-MACRO.md)、利用できる場合の既定） | `orca orchestration worker-start --environment local --worktree current --agent codex --model gpt-6.3-astra --effort high --spec-file task.md`。`worker_done` で自動再開するかは導入版で確認する | 長い作業、並行作業、承認が必要な作業（承認はOrcaの画面で人間が行う） |
 | codex-plugin-cc | `claude --settings '{"enabledPlugins":{"codex@openai-codex":true}}'` で起動し、`/codex:review`、`/codex:adversarial-review`、`/codex:rescue --model gpt-6.2-sol --effort low ...` | Claudeのセッションからの短いレビュー・調査・委譲 |
 | `codex exec` | `codex exec --ephemeral --skip-git-repo-check --sandbox read-only -m gpt-6.2-sol -c 'model_reasoning_effort="low"' -o out.txt '<prompt>'` | スクリプトからの単発の照会。承認が必要になると即座に拒否されて終わる。モデルとEffortは[選び方](../wiki/models/current.md)に従う（例は検証しやすい短い照会のSol Low） |
 | Codex → Claude | `claude -p --model <id> --effort <level> --tools '' --no-session-persistence --output-format json '<prompt>'` | ツールを使わない単発の照会 |
@@ -99,7 +99,7 @@ Antigravityを他agentから利用する場合、Macroのworker/session、また
 
 | 渡し方 | 最初に試すモデル | 同じログ調査の依頼例 |
 |---|---|---|
-| 目的と合否を短く伝える `goal-review` | GPT-6.3 Astra Medium、Opus 5.5 Medium | 指定ログを読み取りだけで調べ、対象ジョブの最初の失敗と終了値を行番号付きで示す。不明点も残す。 |
+| 目的と合否を短く伝える `goal-review` | GPT-6.3 Astra High、Opus 5.5 Medium | 指定ログを読み取りだけで調べ、対象ジョブの最初の失敗と終了値を行番号付きで示す。不明点も残す。 |
 | 手順、使えるツール、返答形式を示す `routine-check` | GPT-6.2 Sol Low、定型処理での6.1 Sol XHigh、6.1 Terra、6 Luna、Sonnet 5.5 | 指定ログを検索し、対象IDの行を原文で照合。再試行を分け、最初の失敗を「ID・終了値・行位置」の順で返す。根拠がなければ未確認とする。 |
 
 [モデル方針](autonomous-multi-agent-practices-v1.4.md#model-policy)と[候補台帳](../config/models.json)に従う。Fableは提供後も契約内利用の確認と本人の保留解除まで試さない。解除後に短い指示から比較する。手順は依頼時に必要なものだけ渡し、常設指示に全モデル分の例を読み込ませない。[起動時に残す情報](context-cache-and-lazy-loading.md#cli)と[実機監査](qualification/harness-config-audit-2026-12-13.md)も参照。
