@@ -6,7 +6,7 @@ macOS（Apple Silicon/Intel）、Linux、Windows（ネイティブ/WSL2）を想
 
 ### 既存環境の保護
 
-現行のグローバル/プロジェクト設定、hooks、MCP、Skill一覧、公式クライアントのバージョンを人間が確認して控える。設定バックアップは秘密を含む可能性があるのでローカルの保護された領域に置き、GitやAIに渡さない。新しいrepoは既存V5から独立させる。既存のアカウント設定やプロキシをスクリプトで消去しない。
+現行のグローバル/プロジェクト設定、hooks、MCP、Skill一覧、公式クライアントのバージョンを人間が確認して控える。設定バックアップは秘密を含む可能性があるのでローカルの保護された領域に置き、GitやAIに渡さない。既存のアカウント設定やプロキシをスクリプトで消去しない。
 
 ## 1. mise・管理CLI
 
@@ -25,7 +25,7 @@ mise run test
 
 `mise.toml` はNode 24、Python 3.12、uv、Skills CLI 1.9.1を初期要求とする。uvのlatestは初回の解決用、固定は `mise.lock` で行う。`mise.lock`、必要なら `.mise/locks/` を実際の解決結果からコミット。複数OSの場合は使用するplatformを公式lock手順で追加。既存の言語・アプリの依存は各プロジェクトのmise設定とlock（package-lock/uv.lock/Cargo.lock等）に任せる。グローバルのmise設定を丸ごと上書きしない。
 
-公式Claude/Codexは既にインストールしているものをまず使う。管理をmiseへ移行する場合、`config/native/mise-agent-clis.toml.example` にv5の固定値の参考がある。最新版として扱わず、公式リリース・`mise ls-remote`・対応OSを調べ、レビュー済みの正確な版で `mise use` または `[tools]` を編集する。npm lifecycleの無条件許可は禁止。Claude公式パッケージの必要なinstall処理は公式資料を確認し、限定的に承認する。公式ネイティブインストーラーのみ対応するツールはその経路を使用し、台帳/実測でバージョンを記録する。GUIアプリを無理にmiseで管理しない。
+公式Claude/Codexは既にインストールしているものをまず使う。管理をmiseへ移行する場合は、公式リリース・`mise ls-remote`・対応OSを調べ、レビュー済みの正確な版で `mise use` または `[tools]` を編集する。npm lifecycleの無条件許可は禁止。Claude公式パッケージの必要なinstall処理は公式資料を確認し、限定的に承認する。公式ネイティブインストーラーのみ対応するツールはその経路を使用し、台帳/実測でバージョンを記録する。GUIアプリを無理にmiseで管理しない。
 
 `mise run doctor` の `harness_versions` は、Claude Code、Codex、Antigravityの版を、PATHで見つかった実行ファイルに対応するパッケージ情報や導入先から読み取る。版が確認できない導入方式は `unknown`、PATHで見つからない場合は `not_found` と表示する。実機採用試験では、公式CLIの版表示と実際の設定で起動、モデル、課金経路を個別に確認する。
 

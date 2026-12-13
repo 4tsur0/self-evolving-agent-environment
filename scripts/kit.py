@@ -1,5 +1,6 @@
-"""Read-only diagnostics and opt-in non-overwriting project bootstrap. No AI."""
+"""Read-only diagnostics and opt-in project bootstrap (non-overwriting, or --replace with backup). No AI."""
 import argparse
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -21,6 +22,12 @@ BILLING_ENV = ('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_API_KEY',
 ROUTE_ENV = ('ANTHROPIC_BASE_URL', 'OPENAI_BASE_URL', 'OPENAI_API_BASE',
              'CODEX_BASE_URL', 'HEADROOM_URL', 'HTTPS_PROXY', 'HTTP_PROXY',
              'ALL_PROXY', 'https_proxy', 'http_proxy', 'all_proxy')
+# Instruction files a clean install may replace. Wiki, intents and raw hold project knowledge and are kept.
+REPLACEABLE = {'AGENTS.md', 'CLAUDE.md', 'AGENT-ENVIRONMENT.md', '.agent-env/local.json', '.agent-env/.gitignore'}
+# Leftovers of earlier agent environments (Intent Workflow, oh-my-codex/claudecode). Moved, never deleted.
+LEGACY_PATHS = ('.workflow', '.omx', '.omc', '.omx-state-locks', '.omx-state-locks.identity.json',
+                '.claude/omc.jsonc')
+LEGACY_TEXT = ('intent-workflow', 'oh-my-codex', 'oh-my-claudecode', '.workflow/', 'omx ')
 AXES = {'human', 'macro', 'micro', 'knowledge', 'tools', 'model'}
 
 
@@ -57,8 +64,7 @@ def check(root=ROOT):
     # Only inspect this kit's declared configuration, not private wiki/run content.
     for path in sorted((root/'config').glob('*.json')) + sorted((root/'config/native').glob('*.json')) + [root/'evals/run-record.template.json']:
         read_json(path)
-    for path in (root/'mise.toml', root/'config/native/codex.config.fragment.toml',
-                 root/'config/native/mise-agent-clis.toml.example'):
+    for path in (root/'mise.toml', root/'config/native/codex.config.fragment.toml'):
         tomllib.loads(path.read_text(encoding='utf-8'))
     policy = read_json(root/'config/policy.json')
     if policy['mode'] != 'subscription-only' or policy['additional_paid_usage'] or policy['automatic_api_fallback']:
@@ -103,7 +109,25 @@ def safe_target(project, rel):
     return path
 
 
-def init_project(project, apply=False, root=ROOT, *, minimal=False):
+def legacy_mentions(project, limit=2000):
+    # Report only: other documents that still mention earlier environments.
+    hits = []
+    for n, path in enumerate(sorted(project.rglob('*.md'))):
+        if n >= limit:
+            break
+        rel = path.relative_to(project)
+        if rel.parts[0] in ('.git', '.agent-env', 'node_modules') or path.is_symlink():
+            continue
+        try:
+            text = path.read_text(encoding='utf-8', errors='ignore').lower()
+        except OSError:
+            continue
+        if any(word in text for word in LEGACY_TEXT):
+            hits.append(str(rel))
+    return hits
+
+
+def init_project(project, apply=False, root=ROOT, *, minimal=False, replace=False):
     # Human chooses an existing project directory. Do not touch an aliased root.
     project = Path(project).expanduser().absolute()
     if not project.is_dir() or project.resolve() != project or project.is_symlink():
@@ -136,9 +160,39 @@ def init_project(project, apply=False, root=ROOT, *, minimal=False):
         target = safe_target(project, rel)
         if target.exists() and not target.is_file():
             raise ValueError(f'Unexpected non-file: {target}')
-        plan.append((rel, data, 'keep-existing' if target.exists() else 'create'))
+        if not target.exists():
+            action = 'create'
+        elif replace and str(rel) in REPLACEABLE and target.read_bytes() != data:
+            action = 'replace'
+        else:
+            action = 'keep-existing'
+        plan.append((rel, data, action))
+    legacy = []
+    if replace:
+        for name in LEGACY_PATHS:
+            target = safe_target(project, Path(name))
+            if target.exists() or target.is_symlink():
+                legacy.append(Path(name))
+    backup = project/'.agent-env/backup'/datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
     rows = []
+    if apply and (legacy or any(a == 'replace' for _, _, a in plan)):
+        backup.mkdir(parents=True)
+        # Keep backups out of Git even when the project has no .agent-env/.gitignore yet.
+        ignore = backup.parent/'.gitignore'
+        if not ignore.exists():
+            ignore.write_text('*\n', encoding='utf-8')
+        for rel in legacy:
+            (backup/rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(project/rel), str(backup/rel))
+            rows.append({'file': str(rel), 'action': 'moved-to-backup'})
     for rel, data, action in plan:
+        if apply and action == 'replace':
+            target = safe_target(project, rel)
+            (backup/rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(target), str(backup/rel))
+            with target.open('xb') as f:
+                f.write(data)
+            action = 'replaced'
         if apply and action == 'create':
             target = safe_target(project, rel)
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -147,8 +201,15 @@ def init_project(project, apply=False, root=ROOT, *, minimal=False):
                 f.write(data)
             action = 'created'
         rows.append({'file':str(rel), 'action':action})
-    print(json.dumps({'project':str(project),'apply':apply,'files':rows,
-        'next':('Existing instructions are preserved. Check their wiki/index.md reference.'
+    if not apply:
+        rows += [{'file': str(rel), 'action': 'move-to-backup'} for rel in legacy]
+    result = {'project':str(project),'apply':apply,'files':rows}
+    if replace:
+        result['backup'] = str(backup) if apply and (legacy or any(r['action'] == 'replaced' for r in rows)) else None
+        result['review_legacy_mentions'] = legacy_mentions(project)
+    print(json.dumps({**result,
+        'next':('Replaced files and legacy folders are in the backup. Merge any project-specific rules back from it, and review the listed legacy mentions.'
+                if replace else 'Existing instructions are preserved. Check their wiki/index.md reference.'
                 if minimal else 'Check existing instructions for the AGENT-ENVIRONMENT.md reference.')},ensure_ascii=False,indent=2))
     return 0
 
@@ -161,10 +222,12 @@ def main(argv=None):
     p = sub.add_parser('init-project')
     p.add_argument('--project', type=Path, required=True)
     p.add_argument('--apply', action='store_true')
+    p.add_argument('--replace', action='store_true',
+                   help='clean install: back up and replace instruction files, move legacy environment folders')
     a = parser.parse_args(argv)
     if a.cmd == 'doctor': return doctor()
     if a.cmd == 'check': return check()
-    return init_project(a.project, a.apply)
+    return init_project(a.project, a.apply, replace=a.replace)
 
 
 if __name__ == '__main__':

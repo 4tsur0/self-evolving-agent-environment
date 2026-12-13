@@ -15,6 +15,8 @@ def main():
     parser.add_argument('directory', nargs='?', type=Path, default=Path.cwd(),
                         help='existing project directory (default: current directory)')
     parser.add_argument('--full', action='store_true', help='also include intents, raw and local Global Wiki settings')
+    parser.add_argument('--replace', action='store_true',
+                        help='clean install: back up and replace instruction files and move legacy environment folders')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--apply', action='store_true', help='create missing files; default is preview only')
     mode.add_argument('--check', action='store_true', help='check existing instructions and Wiki links')
@@ -39,7 +41,7 @@ def main():
                         if subprocess.run(['git', '-C', str(project), 'check-ignore', '-q', '--', name]).returncode:
                             parser.error(f'Existing Git exclusions do not protect {name}')
     if not args.check:
-        kit.init_project(project, args.apply, minimal=not args.full)
+        kit.init_project(project, args.apply, minimal=not args.full, replace=args.replace)
         if not args.apply:
             return
     for name in ('AGENTS.md', 'CLAUDE.md'):
