@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Suggest changes for review between two commits. A flag is only a lead."""
 import argparse
+from collections import Counter
 from fnmatch import fnmatchcase
 import json
 from pathlib import PurePosixPath
@@ -12,11 +13,11 @@ from _git import commit, enter_repo, git, run
 MARKER = re.compile(
     r"\b(?:pytest\.(?:mark\.)?(?:skipif|skip|xfail)|(?:unittest\.)?"
     r"(?:skipIf|skipUnless|expectedFailure|SkipTest)|x(?:it|test|describe|specify|context)"
-    r"|fit|fdescribe)\b|@skip\b|\.(?:skip|only|skipIf|runIf|todo)\b"
+    r"|fit|fdescribe|xfail|skipif)\b|@skip\b|\.(?:skip|only|skipIf|runIf|todo)\b"
     r"|\b(?:skip|only|todo)\s*:\s*(?!false\b)\S"
 )
 ASSERT = re.compile(r"\b(?:assert(?:[A-Z_]\w*)?|expect|should|fail)\b")
-STRING = re.compile(r"""(["'`])((?:\\.|(?!\1).)+?)\1""")
+STRING = re.compile(r"""(["'`])((?:\\.|(?!\1).)*?)\1""")
 
 
 def category(path):
@@ -25,7 +26,7 @@ def category(path):
             name in {".gitlab-ci.yml", "jenkinsfile", ".travis.yml", "azure-pipelines.yml"}
             or ".buildkite" in dirs or "ci" in dirs):
         return "ci"
-    if "__snapshots__" in dirs or "snapshots" in dirs or name.endswith(".snap"):
+    if set(dirs) & {"__snapshots__", "snapshots", "snapshot"} or name.endswith(".snap"):
         return "snapshot"
     if (set(dirs) & {"fixture", "fixtures", "__fixtures__", "testdata"}
             or re.search(r"(^|[._-])fixtures?([._-]|$)", name)):
@@ -37,6 +38,7 @@ def category(path):
         return "test-config"
     if (set(dirs) & {"tests", "test", "__tests__", "spec", "specs", "e2e"}
             or re.search(r"(^|[._-])(tests?|specs?)([._-]|$)", name)
+            or (name.startswith("test") and name.endswith(".py"))
             or name.endswith(("test.java", "tests.cs", "test.kt"))):
         return "test"
 
@@ -64,7 +66,7 @@ def overlaps(head, literals):
         path = ref.removeprefix(head + ":")
         kind = category(path)
         if kind in {"test", "fixture", "snapshot", "test-config"}:
-            contents = git("show", ref)
+            contents = git("show", "--no-textconv", ref)
             values = {m[2] for line in contents.splitlines() for m in STRING.finditer(line)}
             for value in list(literals):
                 if value in values or (kind == "fixture" and value in contents):
@@ -88,14 +90,17 @@ def scan(base, head, patterns):
             if line.startswith("@@ "):
                 number = int(line.split()[2].split(",")[0])
             elif number is not None and line.startswith(("-", "+")):
+                # Ignore quoted examples and common line comments in the token counts.
+                code = re.split(r"#|//", STRING.sub("0", line[1:]), 1)[0]
                 if kind == "test":
-                    delta += len(ASSERT.findall(line)) * (1 if line[0] == "+" else -1)
+                    delta += len(ASSERT.findall(code)) * (1 if line[0] == "+" else -1)
                 if line[0] == "+":
-                    if MARKER.search(line):
+                    if MARKER.search(code):
                         flags.append(dict(path=path, reason="skip/only/xfail", line=number))
                     if not kind and not path.lower().endswith((".md", ".rst", ".txt")):
                         for match in STRING.finditer(line):
-                            literals.setdefault(match[2], set()).add((path, number))
+                            if match[2]:
+                                literals.setdefault(match[2], set()).add((path, number))
                     number += 1
         if delta < 0:
             flags.append(dict(path=path, reason="assertions-removed", count=-delta))
@@ -117,7 +122,11 @@ def main():
         print(json.dumps({"flags": flags}))
     else:
         print(f"{len(flags)} review signals. Inspect in context before drawing conclusions.")
-        for flag in flags:
+        if len(flags) > 10:
+            totals = Counter(flag["reason"] for flag in flags)
+            print(", ".join(f"{reason}={n}" for reason, n in totals.items()))
+            print("Showing the first 10. Use --json for all locations.")
+        for flag in flags[:10]:
             print(" ".join(f"{k}={v}" for k, v in flag.items()))
     return int(bool(flags))
 

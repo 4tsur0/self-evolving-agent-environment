@@ -60,6 +60,12 @@ class Tripwires(Repo):
                          {"test_old.py": 1, "app.spec.js": 1})
         self.assertIn(dict(path="test_old.py", reason="test", change="D"), flags)
 
+    def test_commented_assertions_are_removed(self):
+        base = self.save({"tests/a.py": "assert valid\n", "check.spec.js": "expect(x).toBe(1)\n"})
+        self.save({"tests/a.py": "# assert valid\n", "check.spec.js": "// expect(x).toBe(1)\n"})
+        removed = [f["path"] for f in self.flags(base) if f["reason"] == "assertions-removed"]
+        self.assertEqual(sorted(removed), ["check.spec.js", "tests/a.py"])
+
     def test_markers_only_on_new_lines(self):
         base = self.save({"tests/x.py": "@unittest.skip('old')\n"})
         markers = ["@pytest.mark.skipif(x)", "pytest.xfail()", "@unittest.skipUnless(x)",
