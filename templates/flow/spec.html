@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>仕様: &lt;作業名&gt;</title>
+<!-- Spec template for docs/10-DELIVERY-FLOW. Self-contained: no scripts, no external assets.
+     Draw diagrams as inline SVG with the classes below (box + user/opus/astra/child/stop, arrow, loop, small).
+     Keep each acceptance criterion's id (AC1, AC2, ...) stable across revisions. -->
+<style>
+  :root { --ink:#1f2328; --muted:#59636e; --line:#d0d7de; --bg:#ffffff; --panel:#f6f8fa;
+          --user:#0969da; --opus:#8250df; --astra:#1a7f37; --child:#9a6700; --stop:#cf222e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink:#e6edf3; --muted:#9198a1; --line:#3d444d; --bg:#0d1117; --panel:#151b23;
+            --user:#4493f8; --opus:#ab7df8; --astra:#3fb950; --child:#d29922; --stop:#f85149; }
+  }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.7 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; }
+  main { max-width:920px; margin:0 auto; padding:24px 20px 64px; }
+  h1 { font-size:1.6rem; margin:0 0 4px; }
+  h2 { font-size:1.2rem; margin:40px 0 8px; padding-bottom:4px; border-bottom:1px solid var(--line); }
+  .lead { color:var(--muted); margin:0 0 16px; }
+  figure { margin:16px 0; padding:12px; background:var(--panel); border:1px solid var(--line); border-radius:8px; }
+  figcaption { color:var(--muted); font-size:.9rem; margin-top:6px; }
+  svg { width:100%; height:auto; display:block; }
+  svg text { fill:var(--ink); font-size:13px; font-family:inherit; }
+  svg .small { font-size:11px; fill:var(--muted); }
+  svg .box { fill:var(--bg); stroke:var(--line); stroke-width:1.5; rx:8; }
+  svg .user { stroke:var(--user); } svg .opus { stroke:var(--opus); } svg .astra { stroke:var(--astra); }
+  svg .child { stroke:var(--child); } svg .stop { stroke:var(--stop); }
+  svg .arrow { stroke:var(--muted); stroke-width:1.5; fill:none; marker-end:url(#arrow); }
+  svg .loop { stroke:var(--opus); stroke-width:1.5; fill:none; stroke-dasharray:5 4; marker-end:url(#arrow-opus); }
+  table { border-collapse:collapse; width:100%; font-size:.95rem; }
+  th, td { border:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+  th { background:var(--panel); }
+  .tag { display:inline-block; padding:0 6px; border-radius:4px; font-size:.8rem; border:1px solid currentColor; }
+  .t-user { color:var(--user); } .t-opus { color:var(--opus); } .t-astra { color:var(--astra); } .t-child { color:var(--child); }
+</style>
+</head>
+<body>
+<main>
+<h1>仕様: &lt;作業名&gt;</h1>
+<p class="lead">版: &lt;日付・回&gt; ・ 意図: <code>intents/&lt;slug&gt;.md</code> ・ 前回からの変更: &lt;なし／要約&gt;</p>
+
+<h2 id="goal">目的</h2>
+<blockquote>&lt;依頼の原文をそのまま引用&gt;</blockquote>
+<p>&lt;目的を一文で。誰の何が、どう良くなるか&gt;</p>
+
+<h2 id="overview">全体像</h2>
+<figure>
+<svg viewBox="0 0 880 200" role="img" aria-label="&lt;図の説明&gt;">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8c959f"/></marker>
+  </defs>
+  <rect class="box user" x="20" y="60" width="200" height="64"/><text x="120" y="88" text-anchor="middle">&lt;利用者・入力&gt;</text><text x="120" y="108" text-anchor="middle" class="small">&lt;補足&gt;</text>
+  <rect class="box astra" x="340" y="60" width="200" height="64"/><text x="440" y="88" text-anchor="middle">&lt;作るもの&gt;</text><text x="440" y="108" text-anchor="middle" class="small">&lt;補足&gt;</text>
+  <rect class="box" x="660" y="60" width="200" height="64"/><text x="760" y="88" text-anchor="middle">&lt;既存の部品・出力&gt;</text><text x="760" y="108" text-anchor="middle" class="small">&lt;補足&gt;</text>
+  <path class="arrow" d="M220,92 H338"/><text x="236" y="84" class="small">&lt;やり取り&gt;</text>
+  <path class="arrow" d="M540,92 H658"/><text x="556" y="84" class="small">&lt;やり取り&gt;</text>
+</svg>
+<figcaption>&lt;図が示すこと。変更する部分と変えない部分を区別する&gt;</figcaption>
+</figure>
+<!-- Add diagrams where they make the spec easier to check: screens (wireframe boxes), data flow,
+     state transitions, sequences. Prefer one clear diagram per question over a large one. -->
+
+<h2 id="acceptance">受入条件</h2>
+<table>
+<tr><th>ID</th><th>観察できる結果</th><th>確かめ方</th></tr>
+<tr><td>AC1</td><td>&lt;何がどうなっていれば合格か&gt;</td><td>&lt;テスト・コマンド・実データでの確認&gt;</td></tr>
+</table>
+
+<h2 id="constraints">必須の制約と、提案にすぎない方法</h2>
+<table>
+<tr><th>種類</th><th>内容</th></tr>
+<tr><td>必須</td><td>&lt;守らなければならないこと&gt;</td></tr>
+<tr><td>提案</td><td>&lt;方法の例。実装者が変えてよい&gt;</td></tr>
+</table>
+
+<h2 id="scope">範囲</h2>
+<p><b>やらないこと</b>: &lt;…&gt;</p>
+<p><b>編集してよいパス</b>: <code>&lt;glob&gt;</code></p>
+<p><b>禁止する近道</b>: テストを弱める・飛ばす・消す、テストの入力をハードコードする、合意なく範囲を変える、実行していない確認を報告する。</p>
+
+<h2 id="risks">危険と確かめ方</h2>
+<p>&lt;セキュリティ・データ・費用・取り消せない操作と、その確かめ方。なければ「なし」&gt;</p>
+
+<h2 id="questions">未決事項</h2>
+<p>&lt;利用者に決めてほしいこと。推測で埋めない。なければ「なし」&gt;</p>
+</main>
+</body>
+</html>

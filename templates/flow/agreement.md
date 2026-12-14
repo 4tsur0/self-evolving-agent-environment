@@ -1,6 +1,6 @@
 # Agreement record: <task>
 
-Spec: `<path to spec.md>` · Intent: `<path to intent>`
+Spec: `<path to spec.html>` · Intent: `<path to intent>`
 
 Implementation starts only when one revision of the spec has all three:
 the user's approval (of the spec and of this record), a cold read with `blocking: none`, and the supervisor's agreement.

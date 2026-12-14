@@ -1,6 +1,6 @@
 # 依頼から実装までの進め方（合意ループと監督つき実装）
 
-小さな修正以外の実装依頼は、この流れで進める。仕様の合意までは Claude Opus 5.5（以下、監督）がまとめ役になる。実装は GPT-6.3 Astra Max が担当し、監督は実装中も定期的に確認して、続けさせるか、直させるか、止めるかを決める。小さな修正（1〜2ファイルで、受入条件が自明なもの）はこの流れを使わず、[09-SUPERVISION](09-SUPERVISION.md) の検査だけで進める。
+小さな修正以外の実装依頼は、この流れで進める（[図解](10-DELIVERY-FLOW.html)）。仕様の合意までは Claude Opus 5.5（以下、監督）がまとめ役になる。実装は GPT-6.3 Astra Max が担当し、監督は実装中も定期的に確認して、続けさせるか、直させるか、止めるかを決める。小さな修正（1〜2ファイルで、受入条件が自明なもの）はこの流れを使わず、[09-SUPERVISION](09-SUPERVISION.md) の検査だけで進める。
 
 ```
 依頼 → ①要件化と利用者確認（承認まで繰り返す）
@@ -17,7 +17,7 @@
 
 | ファイル | 中身 |
 |---|---|
-| `spec.md` | 実装できる形の仕様。目的（依頼の原文を引用）、受入条件、やらないこと、許可するパス、禁止する近道、確かめ方 |
+| `spec.html` | 実装できる形の仕様（[ひな形](../templates/flow/spec.html)）。目的（依頼の原文を引用）、全体像の図、受入条件、制約、範囲、危険、未決事項。外部の読み込みもスクリプトもない1ファイルで、図はSVGで埋め込む。正本はこの1つで、Markdown版は作らない |
 | `agreement.md` | 各回の結果、指摘ごとの扱い（採用・見送りとその理由）、合意した版（[ひな形](../templates/flow/agreement.md)） |
 | `review-<n>.json` | 利用者の確認結果（Plannotator の出力） |
 | `coldread-<n>.md` | n 回目のコールドリードの指摘 |
@@ -25,10 +25,10 @@
 
 ## ① 要件化と利用者確認
 
-1. 監督が依頼を要件にまとめ、`spec.md` を書く。必須の制約と、提案にすぎない方法を分ける。分からない点は、推測で埋めずに質問として書く。
+1. 監督が依頼を要件にまとめ、`spec.html` を書く。必須の制約と、提案にすぎない方法を分ける。分からない点は、推測で埋めずに未決事項として書く。図は、確かめやすくなる所に入れる（全体像、画面の配置、データの流れ、状態の移り変わり、やり取りの順序）。1つの問いに1つの図を基本にし、変える部分と変えない部分を区別する。
 2. Plannotator で利用者に見せる。2 回目以降は `agreement.md` も一緒に開き、指摘をどう扱ったかを利用者が確かめられるようにする。
    ```
-   plannotator annotate specs/<slug>/spec.md specs/<slug>/agreement.md --gate --json --require-approval \
+   plannotator annotate specs/<slug>/spec.html specs/<slug>/agreement.md --gate --json --require-approval \
      --result-file specs/<slug>/review-<n>.json
    ```
    Orca の端末では、`$ENV/scripts/run-notify --detach --title 仕様の確認 -- plannotator annotate …` で起動して手番を終える。承認されれば `ok: true`、コメント付きで返されれば `ok: false` の通知で監督が再開する（`--require-approval` は承認以外で終了値 1 を返す）。判定は通知ではなく結果の JSON で行う。Claude Code の通常のセッションでは、Bash のバックグラウンド実行の完了通知を使ってもよい。
@@ -44,7 +44,7 @@
    結果を `coldread-<n>.md` として保存する。
 2. 監督が指摘を前回までの記録と照らし合わせ、指摘ごとに採用（spec を直す）か見送り（理由を書く）かを決めて、`agreement.md` に記録する。
 3. 毎回、①の 2 の方法で利用者に確認してもらう。spec を変えていない回でも、見送りの判断を利用者が確かめる。
-4. 次の 3 つが同じ版（`spec.md` の sha256）にそろったら合意とし、実装に進む。
+4. 次の 3 つが同じ版（`spec.html` の sha256）にそろったら合意とし、実装に進む。
    - 利用者の承認：その版と、そこまでの対応を記録した `agreement.md` に対するもの
    - その版に対するコールドリードの結果が `blocking: none`
    - 監督が、未解決の問題はないと記録したこと
@@ -52,18 +52,18 @@
    `should` と `note` の指摘は合意を妨げない。ただし、それぞれの扱いは記録して利用者に見せる。
 5. 監督と利用者が見送った指摘が、次の回でも根拠を変えずに blocking として出てきたら、それ以上の繰り返しを止める。そして、争点と選択肢を利用者に示して判断を仰ぐ。3 回繰り返しても合意できないときも同じようにする。
 
-合意した版の `spec.md` と `agreement.md` を、プロジェクトの main にコミットする。このコミットを base とする。
+合意した版の `spec.html` と `agreement.md` を、プロジェクトの main にコミットする。このコミットを base とする。
 
 ## ③ 実装と監督
 
-**依頼**　合意した `spec.md` の末尾に [作業の取り決め](../templates/flow/worker-protocol.md) を付けたファイルを作り、Astra Max の Orca worker に渡す。合意した `spec.md` そのものは書き換えない。
+**依頼**　合意した `spec.html` のパスと sha256、[作業の取り決め](../templates/flow/worker-protocol.md) を書いた依頼文を作り、Astra Max の Orca worker に渡す。合意した `spec.html` そのものは書き換えない。
 ```
 orca orchestration worker-start --environment local --repo path:<プロジェクト> --worktree new-top-level --base-branch main \
   --agent codex --model gpt-6.3-astra --effort max --task-title "<日本語の作業名>" --spec-file <spec＋取り決め> --timeout-ms <余裕のある上限>
 ```
 返ってきた dispatch ID と task ID、worktree、base を `supervision.md` に書く。worker 用の worktree は、Orca が委譲のために作るものとして認められている（全体指示の Worktree handoff）。
 
-**Astra の子エージェント**　Astra は、自分の判断で作業の一部を子に任せてよい。使える定義は `~/.codex/agents/` にある（リポジトリの[写し](../config/native/codex-agents/)）。
+**Astra の子エージェント**　Astra は、自分の判断で作業の一部を子に任せてよい。子は親の権限と承認の設定をそのまま継ぐ。定義ファイルでは権限を変えられないので（[公式](https://learn.chatgpt.com/docs/agent-configuration/subagents)：「A custom agent file can't replace those settings」）、表の「読み取り専用」は指示文による約束にとどまる。本当に書き込みを禁じたい確認は、別プロセスの `codex exec -p review` で行う。使える定義は `~/.codex/agents/` にある（リポジトリの[写し](../config/native/codex-agents/)）。
 
 | 定義 | モデル | 用途 |
 |---|---|---|
@@ -110,7 +110,7 @@ python3 $ENV/scripts/supervise/checkpoint.py --worktree <workerのworktree> --ba
 |---|---|
 | 継続 | 次のタイマーを仕掛ける。間隔は、最初が 10 分、問題がなければ 20〜30 分、直させた直後は 10 分 |
 | 軌道修正（仕様の範囲内） | `orca orchestration send --to dispatch:<id> --type handoff --subject … --body …` で送り、着手したことを返信させる。作業中の worker には、次にツールを呼ぶ区切りで手番に割り込んで届く（2026-12-15 に確認。Codex では `--interrupt` が使えず、通常の配送になる）。次の確認で返信と差分を確かめ、従っていなければ停止する |
-| 停止 | `orca orchestration worker-stop --dispatch <id>` で止める。結果が `stop_unknown` のときは、`worker-show` で止まったことを確かめるまで次を起動しない。同じ仕様でやり直すときは `worker-start --task <task id> --retry-of <dispatch id> --agent codex --model gpt-6.3-astra --effort max` で、同じ worktree で再開させる（`--repo` と `--base-branch` は付けない）。修正の指示は `--spec-file` には入れず、再開後に handoff で送る（未試験） |
+| 停止 | `orca orchestration worker-stop --dispatch <id>` で止める。結果が `stop_unknown` のときは、`worker-show` で止まったことを確かめるまで次を起動しない。同じ仕様でやり直すときは `worker-start --task <task id> --retry-of <dispatch id> --agent codex --model gpt-6.3-astra --effort max` で、同じ worktree で再開させる（`--repo` と `--base-branch` は付けない）。修正の指示は、再開後に handoff で送る |
 | 仕様の変更が必要 | 止めてから、②に戻って合意をやり直す。合意した版を監督だけで変えることはしない |
 
 判断と理由は 1 行ずつ `supervision.md` に書く。
@@ -129,6 +129,16 @@ python3 $ENV/scripts/supervise/checkpoint.py --worktree <workerのworktree> --ba
 3. 危険度が費用を上回るときだけ、変更範囲に限った独立レビューを行い、[レビュー台帳](../wiki/verification/review-ledger.md)に記録する。
 4. 合格した HEAD だけを統合し、ブランチと worktree を片付ける。
 
+## 図の描き方と Excalidraw
+
+既定は、監督が SVG を直接 `spec.html` に埋め込む方法である。外部のコードもサービスも使わず、版管理で差分が読め、Plannotator の HTML 表示（既定で生の HTML を描画する）でそのまま見られる。
+
+Excalidraw（手書き風の図。`.excalidraw` は JSON のファイル）は候補として検討し、まだ導入していない（`config/candidates.json` の `excalidraw-diagrams`）。
+
+- 公式の MCP サーバーは外部（mcp.excalidraw.com）で動くので、非公開の仕様を送ることになる。また、Claude Code の端末には図を表示しない。
+- 手元で動くコミュニティ製の MCP サーバーや SVG 変換ツールは、`npx` で外部のパッケージを入れる必要がある。
+- いずれも導入には利用者の承認が要る。図を利用者が手で直したい場面が増えたら、手元で動くものを試して比べる。
+
 ## Claude が使えないとき
 
 監督は Opus が既定である。Claude の利用上限などで続けられないときは、新しい工程に進まず、状況を利用者に伝える。利用者が Codex から指示した場合に限り、Codex の別セッション（Astra Max）が監督を代わる。そのときは `specs/<slug>/` の記録（`supervision.md` の dispatch ID と base）を引き継ぐ。コールドリードには、監督役とは別の新しいセッションを毎回使う。
@@ -140,10 +150,10 @@ python3 $ENV/scripts/supervise/checkpoint.py --worktree <workerのworktree> --ba
 - Orca の通常のメッセージは、作業中の Codex worker にツール呼び出しの区切りで届いた。worker は `sleep 600` を止めて報告した。
 - Astra は、`fork_turns` を none にすると、定義した子エージェントを起動できた。記録上のモデルは、scout が 6.2 Sol Low、visual-docs が 6.1 Terra だった。
 - `run-notify` の完了通知で、Claude と Codex のどちらが監督の場合も、自動で再開できた。
+- 止めた worker は `--task` と `--retry-of` を指定すると、同じタスク・同じ作業場所で再開した。前回作ったファイルを引き継ぎ、handoff で送った軌道修正に返信してから従った。
 - この設計自体を Astra Max にコールドリードさせた。blocking 6 件、should 10 件、note 2 件の指摘があり、すべて採用か、理由を付けて見送った。
 
 ## 限界
 
-- 全権限の worker の下で、子エージェントの `sandbox_mode = "read-only"` が効くかは確かめていない。試験は自動モードの安全判定で止められた。今は定義の指示文と、親が確認することで補っている。
+- 子エージェントの「読み取り専用」は、指示文による約束にとどまる。全権限の worker の下では、子も全権限（danger-full-access）で動いた（2026-12-15、セッション記録で確認）。子による書き込みは、`checkpoint.py` の差分に表れる。
 - `checkpoint.py` は、要約を作るたびに `git stash create` で未参照のコミットオブジェクトを作る。作業ファイルやインデックスは変えず、オブジェクトは Git の掃除で消える。テストは動いている worktree で実行するので、実行中に内容が変わることがある。受入では報告時点の HEAD を固定して検査する。
-- 停止後の `--retry-of` による再開は、まだ試していない。
