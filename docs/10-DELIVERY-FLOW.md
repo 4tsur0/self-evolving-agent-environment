@@ -32,6 +32,7 @@
      --result-file specs/<slug>/review-<n>.json
    ```
    Orca の端末では、`$ENV/scripts/run-notify --detach --title 仕様の確認 -- plannotator annotate …` で起動して手番を終える。承認されれば `ok: true`、コメント付きで返されれば `ok: false` の通知で監督が再開する（`--require-approval` は承認以外で終了値 1 を返す）。判定は通知ではなく結果の JSON で行う。Claude Code の通常のセッションでは、Bash のバックグラウンド実行の完了通知を使ってもよい。
+   スマホなど別の端末で見るときは、`--tailscale` を付ける（自分の tailnet にだけ https で公開する。Tailscale が起動している必要がある）。Tailscale が使えないときは、環境変数 `PLANNOTATOR_REMOTE=1 PLANNOTATOR_PORT=19432` を付けて LAN に公開する（`http://<MacのIP>:19432/`）。LAN 公開では待ち受けが 0.0.0.0 になり、ログインもないため、同じネットワークの誰でも閲覧と承認ができる。そのため、確認が終わるまでの間だけ使う（2026-12-15、別の端末から表示できることを利用者が確認）。
 3. コメントを反映して出し直し、承認されるまで繰り返す。
 
 ## ② コールドリードと三者合意

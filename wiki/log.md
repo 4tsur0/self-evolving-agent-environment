@@ -31,3 +31,4 @@
 - 2026-12-15 · [依頼から実装までの進め方](../docs/10-DELIVERY-FLOW.md)を追加。仕様をPlannotatorで利用者が承認し、Astra Maxのコールドリードを三者合意まで繰り返してから、Astra Maxのworkerが実装し、監督（Opus）が定期確認で継続・軌道修正・停止を決める。子エージェントの定義（scout、unit-implementer、hard-unit、visual-docs）と `checkpoint.py` を追加。[確認記録](verification/2026-12-15-delivery-flow.md)。
 - 2026-12-15 · 子エージェントの権限は親から継がれ、定義の `sandbox_mode` は効かないことを確認（全権限workerの下で子も danger-full-access）。止めたworkerの `--task`＋`--retry-of` による再開を確認。仕様の正本を図解付きの `spec.html` にし、Excalidrawは候補として登録。
 - 2026-12-15 · プロジェクトの完全版テンプレートに `specs/README.md`（docs/10の置き場）を追加し、agent-progress-boardに最新セットアップを適用。
+- 2026-12-15 · Plannotatorの画面を別の端末から見る方法を確認。`--tailscale` はTailscaleが停止中で使えず、`PLANNOTATOR_REMOTE=1` でLAN（0.0.0.0:19432）に公開し、利用者が表示を確認した。
