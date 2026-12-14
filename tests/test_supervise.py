@@ -200,3 +200,31 @@ print("passed")
             self.head = self.save({"alias/test.py": "assert False\n"})
             self.trial(sys.executable, "-c", "pass", tests=("alias/test.py",), status=2)
             self.assertFalse((Path(outside) / "test.py").exists())
+
+
+class Checkpoint(Repo):
+    def test_reports_uncommitted_and_untracked_work(self):
+        base = self.save({"src/app.py": "x = 1\n", "tests/test_app.py": "assert x == 1\nassert x\n"})
+        self.save({"src/app.py": "x = 2\n"})
+        (self.repo / "src" / "app.py").write_text("x = 3\n")
+        (self.repo / "tests" / "test_app.py").write_text("assert x\n")
+        (self.repo / "notes.txt").write_text("stray\n")
+        before = self.git("status", "--porcelain")
+        out = self.cli("checkpoint", "--base", base, "--allow", "src/**", "--test", "exit 3", status=1)
+        self.assertIn("commits since base: 1", out)
+        self.assertIn("untracked files: 1 notes.txt", out)
+        self.assertIn("assertions-removed=1", out)
+        self.assertIn("path=notes.txt reason=outside-scope", out)
+        self.assertIn("path=tests/test_app.py reason=outside-scope", out)
+        self.assertIn("test: exit 3 => exit 3", out)
+        # The snapshot must not change the worker's index or files.
+        self.assertEqual(self.git("status", "--porcelain"), before)
+        self.assertEqual(self.git("stash", "list"), "")
+
+    def test_clean_worktree(self):
+        base = self.save({"a.py": "a = 1\n"})
+        out = self.cli("checkpoint", "--base", base)
+        self.assertIn("commits since base: 0", out)
+        self.assertIn("no changes", out)
+        self.assertIn("signals: none", out)
+        self.cli("checkpoint", "--base", base, "--test", "true")
