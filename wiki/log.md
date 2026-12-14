@@ -32,3 +32,4 @@
 - 2026-12-15 · 子エージェントの権限は親から継がれ、定義の `sandbox_mode` は効かないことを確認（全権限workerの下で子も danger-full-access）。止めたworkerの `--task`＋`--retry-of` による再開を確認。仕様の正本を図解付きの `spec.html` にし、Excalidrawは候補として登録。
 - 2026-12-15 · プロジェクトの完全版テンプレートに `specs/README.md`（docs/10の置き場）を追加し、agent-progress-boardに最新セットアップを適用。
 - 2026-12-15 · Plannotatorの画面を別の端末から見る方法を確認。`--tailscale` はTailscaleが停止中で使えず、`PLANNOTATOR_REMOTE=1` でLAN（0.0.0.0:19432）に公開し、利用者が表示を確認した。
+- 2026-12-15 · 図解（docs/10-DELIVERY-FLOW.html）をPlannotatorのLAN公開で利用者が承認（`{"decision":"approved"}`、run-notifyの完了通知で監督が再開）。承認後に待ち受けは終了。
