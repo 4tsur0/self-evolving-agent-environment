@@ -34,3 +34,4 @@
 - 2026-12-15 · Plannotatorの画面を別の端末から見る方法を確認。`--tailscale` はTailscaleが停止中で使えず、`PLANNOTATOR_REMOTE=1` でLAN（0.0.0.0:19432）に公開し、利用者が表示を確認した。
 - 2026-12-15 · 図解（docs/10-DELIVERY-FLOW.html）をPlannotatorのLAN公開で利用者が承認（`{"decision":"approved"}`、run-notifyの完了通知で監督が再開）。承認後に待ち受けは終了。
 - 2026-12-15 · 利用者の指示で、PlannotatorのLAN公開を既定にした（`~/.zshenv` に `PLANNOTATOR_REMOTE=1`、`PLANNOTATOR_PORT=19432-19441`）。新しいzshから起動すると `*:19432` で待ち受け、LANのアドレスで200を確認。
+- 2026-12-15: 利用者の指示で、デリバリーフローの回数上限（3回）をAIレビュー（コールドリード）だけに限定。Plannotatorでの利用者確認は無制限（docs/10, templates/flow/agreement.md）。
