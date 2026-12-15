@@ -13,6 +13,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / 'scripts' / 'run-notify'
 def run(*args, env=None):
     e = dict(os.environ)
     e.pop('ORCA_TERMINAL_HANDLE', None)
+    e.pop('ORCA_AGENT_SESSION_ID', None)
     e.update(env or {})
     return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, env=e, timeout=60)
 
@@ -51,6 +52,33 @@ class RunNotifyTest(unittest.TestCase):
             rec = json.loads((d / 'completion.json').read_text())
             self.assertEqual(rec['harness_status']['detail'], 'turn.failed')
             self.assertFalse(rec['ok'])
+
+    def test_chat_session_notifies_own_session(self):
+        # Orca chat sessions (Codex/Claude in a chat tab) have no terminal handle;
+        # the run must wake the chat through its Orca session id.
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp) / 'run'
+            bindir = Path(tmp) / 'bin'
+            bindir.mkdir()
+            log = Path(tmp) / 'orca-args.txt'
+            fake = bindir / 'orca'
+            fake.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "' + str(log) + '"\necho \'{"ok":true}\'\n')
+            fake.chmod(0o755)
+            env = {'ORCA_AGENT_SESSION_ID': 'sess-123', 'PATH': f"{bindir}:{os.environ['PATH']}"}
+            p = run('--dir', str(d), '--', 'sh', '-c', 'true', env=env)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            rec = json.loads((d / 'completion.json').read_text())
+            self.assertTrue(rec['notify']['sent'], rec['notify'])
+            args = log.read_text().splitlines()
+            self.assertEqual(args[args.index('--to') + 1], 'orca_session_id:sess-123')
+            self.assertEqual(args[args.index('--type') + 1], 'handoff')
+
+    def test_no_orca_context_does_not_notify(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp) / 'run'
+            run('--dir', str(d), '--', 'true')
+            rec = json.loads((d / 'completion.json').read_text())
+            self.assertFalse(rec['notify']['sent'])
 
 
 if __name__ == '__main__':

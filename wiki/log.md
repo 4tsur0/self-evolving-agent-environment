@@ -35,3 +35,4 @@
 - 2026-12-15 · 図解（docs/10-DELIVERY-FLOW.html）をPlannotatorのLAN公開で利用者が承認（`{"decision":"approved"}`、run-notifyの完了通知で監督が再開）。承認後に待ち受けは終了。
 - 2026-12-15 · 利用者の指示で、PlannotatorのLAN公開を既定にした（`~/.zshenv` に `PLANNOTATOR_REMOTE=1`、`PLANNOTATOR_PORT=19432-19441`）。新しいzshから起動すると `*:19432` で待ち受け、LANのアドレスで200を確認。
 - 2026-12-15: 利用者の指示で、デリバリーフローの回数上限（3回）をAIレビュー（コールドリード）だけに限定。Plannotatorでの利用者確認は無制限（docs/10, templates/flow/agreement.md）。
+- 2026-12-15: Orcaのチャット型タブで動くCodexがPlannotator承認後に止まる原因を特定（`ORCA_TERMINAL_HANDLE`がなくrun-notifyの完了記録が `notify.sent: false`）。run-notifyは端末がないとき `orca_session_id:$ORCA_AGENT_SESSION_ID` へ送るよう修正。試験2件追加（旧コードで失敗→修正後合格）。実地確認：検証用Codexチャットで `run-notify --detach -- sleep 15` 後に手番終了→通知 msg_66ea975c0c63（sent true）で自動再開。モードは全ターン `collaboration_mode: default` で、プランモードは無関係。

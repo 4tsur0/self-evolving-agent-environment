@@ -6,8 +6,9 @@ Usage:
 
 Writes stdout.txt, stderr.txt and completion.json (last, atomically) to a private run
 directory (runner.log holds the wrapper's own errors when detached), then sends one Orca handoff (which wakes the recipient) unless --no-notify.
-The default recipient is the caller's own Orca terminal ($ORCA_TERMINAL_HANDLE), so a
-Claude or Codex lead that launched the run is woken when it ends. Exit status is the
+The default recipient is the caller's own Orca terminal ($ORCA_TERMINAL_HANDLE) or, in an
+Orca chat tab, which has no terminal handle, its own session (orca_session_id:$ORCA_AGENT_SESSION_ID),
+so a Claude or Codex lead that launched the run is woken when it ends. Exit status is the
 child's, independent of delivery.
 """
 import argparse
@@ -71,9 +72,17 @@ def write_atomic(path, data):
     tmp.replace(path)
 
 
+def default_recipient():
+    if os.environ.get('ORCA_TERMINAL_HANDLE'):
+        return os.environ['ORCA_TERMINAL_HANDLE']
+    if os.environ.get('ORCA_AGENT_SESSION_ID'):
+        return 'orca_session_id:' + os.environ['ORCA_AGENT_SESSION_ID']
+    return None
+
+
 def notify(to, title, ok, run_dir):
-    if not to or not os.environ.get('ORCA_TERMINAL_HANDLE'):
-        return {'sent': False, 'reason': 'not in an Orca terminal or no recipient'}
+    if not to:
+        return {'sent': False, 'reason': 'not in an Orca terminal or chat, and no --to'}
     mark = '完了' if ok else ('失敗' if ok is False else '終了')
     cmd = ['orca', 'orchestration', 'send', '--to', to, '--type', 'handoff',
            '--subject', f'単発実行の{mark}: {title}',
@@ -92,8 +101,8 @@ def main():
     split = argv.index('--')
     parser = argparse.ArgumentParser(usage=__doc__)
     parser.add_argument('--detach', action='store_true', help='return at once; keep running after the caller ends its turn')
-    parser.add_argument('--to', default=os.environ.get('ORCA_TERMINAL_HANDLE'),
-                        help='Orca recipient (default: this terminal). run:<id> and dispatch:<id> also work')
+    parser.add_argument('--to', default=default_recipient(),
+                        help='Orca recipient (default: this terminal or chat session). run:<id> and dispatch:<id> also work')
     parser.add_argument('--no-notify', action='store_true')
     parser.add_argument('--title', help='short label shown in Orca (default: the command name)')
     parser.add_argument('--dir', type=Path, help='run directory (default: a new private folder under the temp dir)')
