@@ -17,7 +17,7 @@
 ## 既定の進め方
 
 - **窓口はClaude（Opus 5.5）。** 計画、指示書、検証、統合を担う。トークンを多く使う作業（広い読解、実装、レビュー、ログやテストの分析）は、受け渡しの負担より節約が大きいときにCodexへ任せる。
-- **小さな修正以外は合意してから実装する。** 監督（Opus）が依頼を仕様にまとめ、Plannotatorで利用者の承認を得て、文脈を持たないAstra Maxのコールドリードを繰り返す。利用者・コールドリード・監督の三者が同じ版に合意したら、Astra MaxのOrca workerが実装し、監督が定期的に確かめて継続・軌道修正・停止を決める。詳細は [10-DELIVERY-FLOW](docs/10-DELIVERY-FLOW.md)。
+- **小さな修正以外は合意してから実装する。** 監督（Opus）が依頼を仕様にまとめ、Plannotatorで利用者の承認を得て、文脈を持たないコールドリードを繰り返す。利用者・コールドリード・監督の三者が同じ版に合意したら、Orca workerが実装し（コールドリードとworkerの既定はAstra Max。監督が理由を記録して変えてよい）、監督が定期的に確かめて継続・軌道修正・停止を決める。詳細は [10-DELIVERY-FLOW](docs/10-DELIVERY-FLOW.md)。
 - **その他の実装はOrcaのCodex worker（GPT-6.3 Astra High）。** `orca orchestration worker-start --environment local --agent codex --model gpt-6.3-astra --effort high --spec-file <file>`。Low・Mediumは簡単な試作、検索・コマンド実行などすぐ確かめられる作業向け。選び方は [wiki/models/current.md](wiki/models/current.md)。
 - **読むだけの作業は `codex exec -p review`。** レビュー、調査、コールドリードを読み取り専用（一時フォルダーだけ書き込み可）で行う。
 - **監督は結果を外から確かめる。** 事実の主張には根拠（`path:行`、コマンドと終了値、URLと引用）を求め、`scripts/supervise/` の検査（テストの改ざん・範囲外の変更・ハードコードの兆候、引用の照合、修正前に失敗し修正後に通るテスト）と未公開の確認で結果を見る。方法や設計の提案は縛らない。詳細は [09-SUPERVISION](docs/09-SUPERVISION.md)。
@@ -101,9 +101,8 @@ scripts/agent-project-init /path/to/project --replace --apply   # 退避して�
 | [07-OPERATIONS](docs/07-OPERATIONS.md) | 安全・認証・運用・障害時の対応 |
 | [08-ACCEPTANCE](docs/08-ACCEPTANCE.md) | 実機での確認表 |
 | [09-SUPERVISION](docs/09-SUPERVISION.md) | 委譲した作業の監督（根拠、逸脱、修正の確認、権限） |
-| [10-DELIVERY-FLOW](docs/10-DELIVERY-FLOW.md) | 依頼から実装まで（仕様の合意ループ、Astra Maxの実装、定期確認と停止、子エージェントの使い分け） |
-| [自律的なマルチエージェント運用](docs/autonomous-multi-agent-practices-v1.4.md) | 役割分担、委譲、モデル方針の詳細 |
-| [コンテキスト管理](docs/phase2-context-optimization-oss-guide.md)、[初期コンテキストとキャッシュ](docs/context-cache-and-lazy-loading.md) | トークンの節約と評価 |
+| [10-DELIVERY-FLOW](docs/10-DELIVERY-FLOW.md) | 依頼から実装まで（仕様の合意ループ、workerによる実装、定期確認と停止、子エージェントの使い分け） |
+| [初期コンテキストとキャッシュ](docs/context-cache-and-lazy-loading.md) | トークンの節約と評価 |
 | [SOURCES](docs/SOURCES.md)、[VALIDATION](docs/VALIDATION.md) | 参照した公式資料と、確認した範囲 |
 
 検証の記録は [wiki/index.md](wiki/index.md) から辿れる（同時実行数、汎用タスクの最小構成、公式ガイド、監督の試行、Orcaの権限、prompt-audit など）。

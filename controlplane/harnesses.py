@@ -1,9 +1,6 @@
 """Report the harness launchers visible to this service without running them."""
 
-from configparser import ConfigParser, Error as ConfigError
-from email.parser import BytesHeaderParser
 from hashlib import sha256
-from itertools import islice
 import json
 import os
 from pathlib import Path
@@ -14,19 +11,15 @@ import time
 
 _COMMANDS = (
     ("claude-code", "claude"),
-    ("opencode", "opencode"),
     ("codex", "codex"),
-    ("hermes", "hermes"),
     ("antigravity", "agy"),
 )
 _NPM = {
     "claude-code": ("@anthropic-ai/claude-code",),
-    "opencode": ("@opencode/cli", "opencode-ai"),
     "codex": ("@openai/codex",),
 }
 _PACKAGE = {"claude-code": {"claude", "claude-code"}, "codex": {"codex"},
-            "antigravity": {"agy", "antigravity", "antigravity-cli"},
-            "opencode": {"opencode", "opencode-v2"}, "hermes": {"hermes-agent"}}
+            "antigravity": {"agy", "antigravity", "antigravity-cli"}}
 _VERSION = re.compile(r"v?[0-9]+(?:\.[0-9]+){1,3}(?:[-+_][0-9A-Za-z][0-9A-Za-z.+_-]*)?")
 _MAX_METADATA = 128 * 1024
 
@@ -49,14 +42,6 @@ def _metadata(path: Path) -> bytes:
     except OSError:
         pass
     return b""
-
-
-def _directories(path: Path, maximum: int):
-    try:
-        with os.scandir(path) as entries:
-            yield from (Path(item.path) for item in islice(entries, maximum) if item.is_dir(follow_symlinks=False))
-    except OSError:
-        return
 
 
 def _launcher(command: str, directories: tuple[Path, ...]) -> tuple[Path, os.stat_result] | None:
@@ -96,41 +81,10 @@ def _npm_version(harness: str, command: str, executable: Path) -> str | None:
     return None
 
 
-def _hermes_version(executable: Path) -> str | None:
-    if executable.name != "hermes" or executable.parent.name != "bin":
-        return None
-    versions = set()
-    for runtime in _directories(executable.parents[1] / "lib", 32):
-        if not re.fullmatch(r"python3\.[0-9]{1,2}", runtime.name):
-            continue
-        package_dirs = _directories(runtime / "site-packages", 2048)
-        for package in package_dirs:
-            if not re.fullmatch(r"hermes_agent-[0-9A-Za-z.+_-]{1,64}\.dist-info", package.name):
-                continue
-            try:
-                scripts = ConfigParser(interpolation=None)
-                scripts.read_string(_metadata(package / "entry_points.txt").decode())
-                if scripts.get("console_scripts", "hermes", fallback=None) != "hermes_cli.main:main":
-                    continue
-                headers = BytesHeaderParser().parsebytes(_metadata(package / "METADATA"))
-                directory_version = package.name.removeprefix("hermes_agent-").removesuffix(".dist-info")
-                version = _version(directory_version)
-                if (version and headers.get_all("Name") == ["hermes-agent"]
-                        and headers.get_all("Version") == [directory_version]):
-                    versions.add(version)
-            except (UnicodeError, ConfigError):
-                continue
-    return next(iter(versions)) if len(versions) == 1 else None
-
-
 def _version_observation(harness: str, command: str, executable: Path) -> tuple[str | None, str | None]:
     version = _npm_version(harness, command, executable)
     if version:
         return version, "npm-manifest"
-    if harness == "hermes":
-        version = _hermes_version(executable)
-        if version:
-            return version, "python-distribution"
     parts = executable.parts
     if (command == "codex" and executable.name == "codex"
             and parts[-7:-3] == (".codex", "packages", "standalone", "releases")
@@ -159,8 +113,6 @@ def _version_observation(harness: str, command: str, executable: Path) -> tuple[
 def observe_versions(tools):
     observations = {}
     for harness, command in _COMMANDS:
-        if command not in ("claude", "codex", "agy"):
-            continue
         location = tools.get(command)
         version, source = None, None
         if location:

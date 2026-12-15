@@ -2,7 +2,7 @@
 
 ## Orcaで対話し、Plannotatorで必要な内容だけ確認する
 
-v1.4の第9章に従い、進捗と質問はOrcaに集約する。[Plannotator](https://github.com/backnotprop/plannotator)は最小版を使う。Inboxや追加MCP、常駐Hook、共有リレーは有効にしない。
+進捗と質問はOrcaに集約する。[Plannotator](https://github.com/backnotprop/plannotator)は最小版を使う。Inboxや追加MCP、常駐Hook、共有リレーは有効にしない。
 
 ### インストール
 
@@ -95,14 +95,14 @@ Antigravityを他agentから利用する場合、Macroのworker/session、また
 
 ## モデルに合わせた指示の厚さ
 
-[公式資料と実測](qualification/official-model-guidance-2026-12-13.md)を踏まえ、まず目的と合否を短く伝える。手順が必須のときや検証漏れが出たときに、その箇所だけ具体化する。どちらにも[目的、対象と権限、受入条件、必要な証拠、停止条件](autonomous-multi-agent-practices-v1.4.md#34-良い分割のための最小契約)を渡す。承認・契約内利用・データ境界を守り、拒否時は止める。以下は[比較する仮説](../evals/plan-instruction-depth.md)で、役割の追加や委譲は任意。
+[公式資料と実測](qualification/official-model-guidance-2026-12-13.md)を踏まえ、まず目的と合否を短く伝える。手順が必須のときや検証漏れが出たときに、その箇所だけ具体化する。どちらにも<a id="handoff-contract"></a>目的と理由、担当範囲と書き込み・外部送信の可否、入力（資料・再現条件）、受入条件と必要な証拠、停止条件を渡す。担当は職種ではなく、独立して答えを出せる問いや成果物で切る。親は任せた作業を並行してやり直さず、要点と重要な証拠を確かめる。承認・契約内利用・データ境界を守り、拒否時は止める。以下は[比較する仮説](../evals/plan-instruction-depth.md)で、役割の追加や委譲は任意。
 
 | 渡し方 | 最初に試すモデル | 同じログ調査の依頼例 |
 |---|---|---|
 | 目的と合否を短く伝える `goal-review` | GPT-6.3 Astra High、Opus 5.5 Medium | 指定ログを読み取りだけで調べ、対象ジョブの最初の失敗と終了値を行番号付きで示す。不明点も残す。 |
 | 手順、使えるツール、返答形式を示す `routine-check` | GPT-6.2 Sol Low、定型処理での6.1 Sol XHigh、6.1 Terra、6 Luna、Sonnet 5.5 | 指定ログを検索し、対象IDの行を原文で照合。再試行を分け、最初の失敗を「ID・終了値・行位置」の順で返す。根拠がなければ未確認とする。 |
 
-[モデル方針](autonomous-multi-agent-practices-v1.4.md#model-policy)と[候補台帳](../config/models.json)に従う。Fableは提供後も契約内利用の確認と本人の保留解除まで試さない。解除後に短い指示から比較する。手順は依頼時に必要なものだけ渡し、常設指示に全モデル分の例を読み込ませない。[起動時に残す情報](context-cache-and-lazy-loading.md#cli)と[実機監査](qualification/harness-config-audit-2026-12-13.md)も参照。
+[利用範囲](05-TOOLS-AND-MODELS.md#model-policy)と[候補台帳](../config/models.json)に従う。Fableは提供後も契約内利用の確認と本人の保留解除まで試さない。解除後に短い指示から比較する。手順は依頼時に必要なものだけ渡し、常設指示に全モデル分の例を読み込ませない。[起動時に残す情報](context-cache-and-lazy-loading.md#cli)と[実機監査](qualification/harness-config-audit-2026-12-13.md)も参照。
 
 ### 必要な例だけを使う
 

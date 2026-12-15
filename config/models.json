@@ -72,7 +72,7 @@
       "harness": "codex",
       "model": "gpt-6.3-astra",
       "effort": "max",
-      "purpose": "合意済み仕様の実装workerと仕様のコールドリード（docs/10、2026-12-15に利用者が指定）。単独の最難関課題",
+      "purpose": "合意済み仕様の実装workerと仕様のコールドリードの既定（docs/10。2026-12-15に利用者が指定し、同日に親が理由を記録して変えてよいことに変更）。単独の最難関課題",
       "status": "candidate"
     },
     {

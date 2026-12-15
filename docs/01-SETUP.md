@@ -62,7 +62,7 @@ agy models
 
 ### Codex
 
-[初期設定と測定記録](qualification/codex-baseline.md)を参照。現行の[モデル比較](qualification/codex-astra.md)とv1.4第6章を確認し、[設定例](../config/native/codex.config.fragment.toml)は重複キーを避けてマージする。
+[初期設定と測定記録](qualification/codex-baseline.md)を参照。現行の[モデル比較](qualification/codex-astra.md)と[利用範囲](05-TOOLS-AND-MODELS.md#model-policy)を確認し、[設定例](../config/native/codex.config.fragment.toml)は重複キーを避けてマージする。
 
 - ChatGPTログインとAPIキーの課金経路は異なる。`codex login` のブラウザ認証を選ぶ。APIキー、独自provider、API base URLの設定を誤って使用していないか確認。
 - `codex -m gpt-6.3-astra -c 'model_reasoning_effort="medium"'` は提供されている場合の例。UIやCLI実効設定でモデル/effortを確認。旧モデルを試す場合も同様。

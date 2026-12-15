@@ -6,7 +6,7 @@
 
 ## 設計との差分
 
-行番号は監査時点。[v1.4](../autonomous-multi-agent-practices-v1.4.md)の節番号、[最小起動の方針](../context-cache-and-lazy-loading.md#cli)、[Phase 2](../phase2-context-optimization-oss-guide.md) 95–107行、[設定例](../../config/native/)、[共通指示](../../config/global/instructions.md)と照合した。
+行番号は監査時点。v1.4の節番号（文書は2026-12-15に削除。有効な部分は[利用範囲](../05-TOOLS-AND-MODELS.md#model-policy)）、[最小起動の方針](../context-cache-and-lazy-loading.md#cli)、Phase 2 調査 95–107行（同日削除）、[設定例](../../config/native/)、[共通指示](../../config/global/instructions.md)と照合した。
 
 | 設定 | 文書 | 実機・証拠 | 対応 |
 |---|---|---|---|
@@ -24,7 +24,7 @@
 ## モデルと指示を一緒に選ぶ方法
 
 - **Codex の親**　`codex --help` と `codex exec --help` の `-p, --profile <CONFIG_PROFILE_V2>` は、ユーザー設定に `$CODEX_HOME/<名前>.config.toml` を重ねる。例えば `codex exec -p routine '<依頼>'` では `routine.config.toml` のトップレベルに `model`、`model_reasoning_effort`、`developer_instructions` を置く。役割の `name`、`description` は転記しない。`-m` 単独でプロファイルを選ぶ機能はhelpにない。`-c` は非推奨。`model_instructions_file` は基底指示の置換に関わるため追記用途では使わない。[設定リファレンス](https://learn.chatgpt.com/docs/config-file/config-reference)
-- **Codex の子**　[§6.3の形式](../autonomous-multi-agent-practices-v1.4.md#63-標準agentと任意のcustom-agent)で `agents/<名前>.toml` ごとにモデル、Effort、`developer_instructions` を指定する。親は役割名を選ぶ。単にモデルを変えても役割本文は選ばれない。[Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)
+- **Codex の子**　v1.4 §6.3の形式で `agents/<名前>.toml` ごとにモデル、Effort、`developer_instructions` を指定する。親は役割名を選ぶ。単にモデルを変えても役割本文は選ばれない。[Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)
 - **Claude Code**　[子の定義](https://code.claude.com/docs/en/sub-agents)はMarkdownの先頭に `name`、`description`、`model`、`effort`、`tools` を置き、本文を子への指示にする。`claude --help` の `--agents` は一時定義のJSON（ファイル指定は `--print` 時）、`--agent` は現在のセッションの担当指定。`claude agents --help` はバックグラウンドセッション管理。親への追記は `claude --model claude-opus-5-5 --effort medium --append-system-prompt '根拠の位置を示す'`。本文だけのファイルなら `--append-system-prompt-file <file>` を選ぶ。後者はhelp内の `--append-system-prompt[-file]` と `claude --append-system-prompt-file /dev/null --help` の終了0で構文を確認した。
 - **Claude の出力スタイル**　`~/.claude/output-styles/` と設定の `outputStyle` は未使用。導入バイナリの案内は `/config` の Output style を指定し、旧 `/output-style` は廃止。応答方針を選ぶ機能でモデル別の対応表は確認できない。常設スタイルを追加せず、必要な書式を依頼に含める。[Output styles](https://code.claude.com/docs/en/output-styles)
 - **Orca**　`worker-start` は `--task`、`--spec`、`--spec-file <path|->` の一つを選ぶ。新規 `--agent codex` または `--agent claude` に `--model <id> --effort <level>` を組み合わせる。両方とも既存の `--terminal` とは併用不可。`agent launch` は `--agent` と `--prompt` で通常起動する。どちらも `--effort` には `--model` が必要。ネイティブ役割名を渡す専用オプションは両helpにない。

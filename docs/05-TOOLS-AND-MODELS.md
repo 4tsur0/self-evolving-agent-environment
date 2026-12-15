@@ -126,8 +126,19 @@ RTKの候補試験は公式 `rtk --version`、`rtk gain`、承認済みの同じ
 
 `config/models.json` は選択候補であり、自動固定Roleや動的routerではない。
 
+<a id="model-policy"></a>
+### 利用範囲（人が決める部分）
+
+旧ガイド v1.4 の第4.2節から、今も有効な取り決めだけを残した（2026-12-15）。範囲の中でどれを使うかは親が仕事ごとに選ぶ。
+
+- **系列**　承認済みの系列は Claude Opus / Sonnet / Fable、Codex Astra / Sol / Terra / Luna、Antigravity Gemini Neon / Hydrogen / Carbon。系列内では公式に後継と確認できた最新版を追う。別系列（Haiku など）は勝手に加えない。
+- **固定の例外**　GPT-6.1 Sol は XHigh だけを使う。提供終了しても別版・別Effortへ自動で移さない。最新Sol系列の High 以上は選ばない。Opus は Medium 以上。
+- **状態**　`candidate` は実機・契約内・実効設定を確かめたうえで使える候補。`hold`（Fable、Carbon）は人が解除するまで通常利用も実験起動もしない。`unavailable` はAPIや別の提供元へ切り替えて補わない。
+- **契約内利用**　実際の課金経路を確かめられない組合せは、評価のためでも起動しない。利用枠を使い切ったら、追加購入や従量APIへの切替ではなく、待つ・止める・許可済み候補に回す。Fable の解除は、管理画面で追加課金を無効にし、`/model` に `Requires usage credits` などの表示がないことを確かめ、人が承認してから、小さな対話試験1回で前後の利用状況を比べる。無人実行は別に確かめる。
+- **新しい版**　版が変わったら[選び方の表](../wiki/models/current.md)の旧結果を分けて未検証に戻す。実行中の仕事のモデルを途中で無断で変えない。指定値と実効値（`/model`、セッション記録）が違う結果は比較から外す。
+
 - Claude標準: Opus 5.5 Medium。FableはHold。解除には本人の承認と契約内利用の確認が必要。
-- Codex標準: [6.3 Astra Medium](qualification/codex-astra.md)。v1.4に従い6.2 Sol Low/Medium/XHighと6.1 Sol XHighを比較候補として維持。AstraはLowからMaxまでを単独試験、UltraとPersistentを別条件で比較する。新しいモデルがすべての用途で優れているとは仮定しない。
+- Codex標準: 6.3 Astra High（2026-12-13に利用者が決定。[比較](qualification/codex-astra.md)）。6.2 Sol Low/Medium/XHighと6.1 Sol XHighを比較候補として維持。AstraはLowからMaxまでを単独試験、UltraとPersistentを別条件で比較する。新しいモデルがすべての用途で優れているとは仮定しない。
 - Antigravity: Gemini 4 Hydrogen / Neonを比較候補とし、CarbonはHold。実際のモデル名・effortは公式 `agy models` とselectorから取得する。`Low` が他社の同名設定と同じ推論量という前提は置かない。
 
 測定するのは同じタスクに対する品質、時間、人間の負担、実際の利用枠、費用の有無。公開ベンチマークは候補選定の参考にするが、コーディングの得点を要件インタビューや独立レビューへ直結させない。本キットでは以前の数値を根拠なく再掲しない。最新のモデル/価格/ベンチマーク情報は公式資料とローカル実験によりWikiへ更新する。API換算額とサブスク利用枠を混同しない。
