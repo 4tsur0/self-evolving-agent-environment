@@ -293,6 +293,18 @@
       "revision": null,
       "enabled": false,
       "note": "2026-12-15検討。既定はspec.htmlへのSVG直書き。公式MCPは外部ホスト（mcp.excalidraw.com）で非公開の仕様を送るため不採用。手元で動く候補（yctimlin/mcp_excalidraw、excalidraw-render）はnpxの導入に承認が要る"
+    },
+    {
+      "id": "semble",
+      "axis": "tools",
+      "source": "https://github.com/MinishLab/semble",
+      "skill": null,
+      "measure": "意味での検索の的中率、grep+読み込みと比べたトークン量、索引の時間",
+      "requires": [],
+      "status": "conditional",
+      "revision": "0.9.1",
+      "enabled": true,
+      "note": "2026-12-16に利用者の指示で導入（mise の pipx:semble、MIT）。CLIだけを使い、MCP・サブエージェント・skillは入れていない（毎セッションの文脈負担を避けるため）。共通指示に使いどころを1文追加。初回はHugging Faceから公開モデルを取得し、索引は ~/Library/Caches/semble。拡張子のないファイル（scripts/run-notify など）は索引されない"
     }
   ]
 }

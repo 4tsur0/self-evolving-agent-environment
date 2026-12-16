@@ -59,6 +59,7 @@ skills install --frozen-lockfile
 | 敵対的レビュー | openai/codex-plugin-cc | 導入済み・既定OFF（commit `db52e28` を固定）。必要なセッションで有効にする。実装の修正権限は別 |
 | Ponytail | DietrichGebert/ponytail | まず単体Skill、全セッションへのhookを避ける。要件や安全性を削減しない |
 | RTK | rtk-ai/rtk | 1.3.0のグローバルPreToolUseフックを登録済み（条件付き採用）。原本出力と比較し、最初の失敗・終了値を失うなら外す |
+| Semble | MinishLab/semble | 0.9.1をmiseで導入（2026-12-16、条件付き採用）。CLIだけを使い、MCP・サブエージェント・skillは入れない。意味でコードを探すときの `semble search`。完全一致の文字列と拡張子のないファイルはrg/grepを使う |
 | Headroom | headroomlabs-ai/headroom | 公式に許容される経路・課金・情報保持確認まではOFF |
 
 ## MCP・Tools
