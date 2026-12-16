@@ -208,6 +208,33 @@ class Reports(unittest.TestCase):
         (self.reports / "snapshots/1.html").write_text(B)
         self.invoke("verify", "order", "implementation", sha(A), rc=2)
 
+    def test_new_approval_cannot_reuse_a_different_cold_read(self):
+        self.spec.write_text(A)
+        self.show(SPEC)
+        self.invoke("verify", "order", "cold-read", sha(A))
+        self.spec.write_text(B)
+        self.show(dict(SPEC, changes=["夜に変更"]))
+        self.invoke("verify", "order", "implementation", sha(B), rc=2)
+        self.invoke("verify", "order", "implementation", sha(A), rc=2)
+        self.invoke("verify", "order", "cold-read", sha(B))
+        self.show(SPEC)  # Same bytes, new decision on the disposition.
+        self.invoke("verify", "order", "implementation", sha(B))
+        self.assertEqual(self.git("ls-files", "specs/order/reports/"), "")
+
+    def test_supervisor_can_present_exact_worker_commit_from_approval_checkout(self):
+        self.spec.write_text(A)
+        self.show(SPEC)
+        self.invoke("verify", "order", "cold-read", sha(A))
+        self.invoke("verify", "order", "implementation", sha(A))
+        base = self.commit()
+        (self.project / "worker").write_text("変更した行\n")
+        worker = self.commit()
+        (self.project / "later").write_text("報告後の別の変更\n")
+        self.commit()
+        self.show(dict(IMPL, base=base, head=worker, changes=["配達を追加"]))
+        self.assert_report(2, base, worker, ["配達を追加"], self.git("diff", base, worker))
+        self.assertNotIn("報告後の別の変更", self.view()["docs"]["report.html"])
+
     def test_implementation_without_spec_and_later_commits(self):
         (self.project / "old").write_text("前\n")
         second = self.commit()

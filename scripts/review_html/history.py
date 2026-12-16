@@ -7,9 +7,9 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import stat
 import subprocess
-import secrets
 from contextlib import contextmanager
 from dataclasses import dataclass
 
@@ -131,15 +131,15 @@ class History:
     def pending(self):
         return self.path / f".writer-{self.number}.json"
 
-    def save_pending(self, state):
+    def save_private(self, target, text):
         self.preflight()
         self.path.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.preflight()
         scratch = self.path / (".writing-" + secrets.token_hex(16))
-        for path in (scratch, self.pending):
+        for path in (scratch, target):
             git("check-ignore", "-q", "--", str(path))
-        save(scratch, json.dumps(state, ensure_ascii=False))
-        scratch.replace(self.pending)
+        save(scratch, text)
+        scratch.replace(target)
 
     def latest(self, kind, approved=False):
         return next((r for r in reversed(self.records) if r["kind"] == kind
@@ -162,7 +162,16 @@ class History:
                 and self.snapshot(last) == self.read_spec(),
                 "承認・写し・仕様の正本・受け渡す版が一致しないため止めました。")
 
-    def compare(self, kind, base=None):
+    def handoff(self, stage, expected):
+        self.verify(expected)
+        receipt = self.path / "cold-read.sha256"
+        if stage == "cold-read":
+            self.save_private(receipt, expected + "\n")
+        else:
+            require(receipt.is_file() and receipt.read_bytes() == (expected + "\n").encode(),
+                    "コールドリードに渡した版と一致しないため止めました。")
+
+    def compare(self, kind, base=None, head=None):
         last = self.latest(kind)
         approved = self.latest(kind, approved=True)
         separate = approved and approved["after"] != last["after"]
@@ -176,9 +185,11 @@ class History:
             return result
 
         before = commit(last["after"] if last else base)
-        after = commit(git("rev-parse", "--verify", "HEAD").decode().strip())
+        after = commit(git("rev-parse", "--verify", "HEAD").decode().strip() if head is None else head)
         if not last and (self.latest("spec") or self.spec.exists()):
             agreed = git("cat-file", "blob", f"{before}:{self.spec}")
+            # Reporting is not permission to start implementation. A report can
+            # cover a missed requirement, even a missing cold read.
             self.verify(digest(agreed))
         options = ("diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames")
         files = git(*options, "--name-status", "-z", before, after, "--").decode().split("\0")[:-1]

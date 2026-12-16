@@ -54,7 +54,7 @@ def show(slug, request, answer=None, restart=False):
     if not decision.show:
         return {"rule": decision.rule, "shown": False, "status": "確認画面なし"}
     with History(slug).locked() as history:
-        comparison = history.compare(kind, request.get("base"))
+        comparison = history.compare(kind, request.get("base"), request.get("head"))
         companion = history.task / "agreement.md"
         agreement = None
         if kind == "spec" and companion.exists():
@@ -68,7 +68,7 @@ def show(slug, request, answer=None, restart=False):
         try:
             report = prepare(request, comparison, agreement, Exchange(state, answer))
         except Pending as pending:
-            history.save_pending(pending.state)
+            history.save_private(history.pending, json.dumps(pending.state, ensure_ascii=False))
             return {"shown": False, "status": "書き手の確認待ち", "writer": pending.question}
         history.pending.unlink(missing_ok=True)
         local = decision.local or report.local
@@ -101,7 +101,7 @@ def main():
             return 0
         if args.command == "verify":
             with History(args.slug).locked() as history:
-                history.verify(args.sha256)
+                history.handoff(args.stage, args.sha256)
             print(f"{args.stage}  {args.sha256}")
             return 0
         request = read_json(args.input.read_bytes())
