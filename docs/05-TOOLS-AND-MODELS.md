@@ -46,6 +46,28 @@ skills install --frozen-lockfile
 
 同一projectの `.agents/skills` をCodexとAntigravityが共有する場合がある。片方だけで比較したいときは別の検証用checkoutで行い、共有フォルダを不用意に書き換えない。
 
+<a id="gemini-confirmation"></a>
+### 長い報告を Gemini で確認する場合の契約記録
+
+記録がなければ送信せず「Gemini による確認は未実施」と表示する。エージェントはこの記録を作成・更新しない。利用者本人が、現在のアカウント、契約内だけの使用、追加課金がオフであること、`agy models` で `gemini-4-hydrogen-medium` が選べることを確認した場合だけ、次の手順で記録できる。
+
+1. `python3 -I "$HOME/AI/self-evolving-agent-environment/scripts/review_html" rule-hashes` でグローバルのルールと SHA-256 を一覧にする。ルールが全て含まれ、本文にプロジェクト情報がないことを確かめる。確認できなければ記録しない。
+2. Git の外の `~/.config/review-html/` を本人専用（700）で用意し、本人が `subscription.json` を本人限定（600）の通常ファイルとして作る。リンクは使えない。下の形で `checked_on` に確認日、`global_rules` に上の出力をそのまま入れる。アカウント名・認証情報は入れない。
+
+   ```json
+   {
+     "checked_on": "YYYY-MM-DD",
+     "account_confirmed": true,
+     "subscription_only": true,
+     "extra_spend": false,
+     "model": "gemini-4-hydrogen-medium",
+     "global_rules_reviewed": true,
+     "global_rules": {".gemini/config/AGENTS.md": "実際の64桁のSHA-256"}
+   }
+   ```
+
+3. 設定・契約・アカウントが変わったら利用者が記録を外し、確認し直す。記録を外せば使用を停止できる。コマンドは記録とルールの一致を毎回調べ、モデル名と隔離試験を通してから、書き手が確認した報告の文章だけを送る。契約先での設定変更を記録だけから検出することはできない。
+
 ### 候補ごとの導入条件
 
 | 候補 | 取得元 | 評価時の注意 |

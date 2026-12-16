@@ -1,6 +1,8 @@
 """AC8–11. No connection to agy or to the developer's HOME, even on errors."""
 
 import hashlib
+from datetime import date
+from scripts.review_html.exchange import Exchange, Pending
 import io
 import json
 import os
@@ -39,7 +41,9 @@ class Counting(unittest.TestCase):
           <h2>空</h2><h2>引用</h2><q>て</q>"""
         self.assertEqual(g.counts(sample), [3, 3, 0, 1])
 
-    def test_noninteractive_never_starts(self):
+    def test_missing_record_never_starts_even_with_piped_input(self):
+        home = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.dict(os.environ, HOME=home))
         with patch('sys.stdin', io.StringIO('はい\n')), patch('sys.stderr', io.StringIO()), \
                 patch('shutil.which', return_value='/fake/agy'), patch('subprocess.run') as run:
             self.assertEqual(g.process(REPORT, LONG)['gemini_notice'], g.SKIPPED)
@@ -62,8 +66,14 @@ class Flow(unittest.TestCase):
         self.binary.touch(mode=0o700)
         self.enterContext(patch.object(subprocess, 'run', self.fake))
         self.log = self.enterContext(patch('sys.stderr', new_callable=io.StringIO))
-        self.enterContext(patch.object(g, 'ask', self.writer))
-        self.enterContext(patch.object(session, 'ask', self.writer))
+        self.enterContext(patch('sys.stdin', io.StringIO('')))
+        self.record = home / '.config/review-html/subscription.json'
+        self.record.parent.mkdir(mode=0o700, parents=True)
+        self.eligible = dict(checked_on=str(date.today()), account_confirmed=True,
+                             subscription_only=True, extra_spend=False, model=session.MODEL,
+                             global_rules_reviewed=True, global_rules=session._rules())
+        self.record.write_text(json.dumps(self.eligible))
+        self.record.chmod(0o600)
         self.control = ''
         self.calls, self.dirs, self.outbound, self.prompts = [], [], [], []
         self.rewrite = None
@@ -72,14 +82,34 @@ class Flow(unittest.TestCase):
 
     def writer(self, question):
         self.prompts.append(question)
-        if question.startswith('公式のモデル'):
-            return '別モデル' if self.control == 'wrong-model' else session.MODEL
-        if question.startswith('意味を確かめ'):
-            return json.dumps(self.edits.pop(0))
         if self.decline and self.decline[0] in question:
             self.decline.pop(0)
-            return 'いいえ'
-        return 'はい'
+            return False
+        return True
+
+    def process(self, report, html):
+        # Round-trip the JSON as the non-interactive CLI does. No TTY is available.
+        state = answer = None
+        for _ in range(16):
+            try:
+                return g.process(report, html, Exchange(state, answer))
+            except Pending as pending:
+                state = json.loads(json.dumps(pending.state))
+                question = pending.question
+                data = question['data']
+                if question['step'] == 'send':
+                    value = self.writer('送信予定' + data['prompt'])
+                elif question['step'] == 'facts':
+                    value = {item: self.writer(item + 'が変わっていない')
+                             for item in data['checks']}
+                elif question['step'] == 'intent':
+                    value = dict(summary=self.writer('要約「' + data['summary'] + '」'),
+                                 terms=[self.writer('「' + term + '」は既存') for term in data['terms']])
+                else:
+                    self.assertEqual(question['step'], 'revise')
+                    value = self.edits.pop(0)
+                answer = {'id': question['id'], 'value': value}
+        self.fail('review did not finish')
 
     def fake(self, argv, *, cwd, env, input, **options):
         if argv == [str(self.binary), 'models']:
@@ -164,27 +194,28 @@ class Flow(unittest.TestCase):
             with self.subTest(sizes=sizes):
                 self.outbound.clear()
                 self.checks = [GOOD]
-                self.assertEqual(g.process(REPORT, html(*sizes)), REPORT)
+                self.assertEqual(self.process(REPORT, html(*sizes)), REPORT)
                 self.assertEqual(len(self.outbound), 2 if expected else 0)
         for kind in ['spec', 'unknown', None]:
             before = len(self.calls)
-            g.process({**REPORT, 'kind': kind}, LONG)
+            self.process({**REPORT, 'kind': kind}, LONG)
             self.assertEqual(len(self.calls), before)
 
     def test_preconditions(self):
-        self.control = 'wrong-model'
-        self.assertEqual(g.process(REPORT, LONG)['gemini_notice'], g.SKIPPED)
-        self.control = ''
-        for question in ['アカウント', '追加課金', 'ほかの有効なルール']:
-            self.decline = [question]
-            self.assertEqual(g.process(REPORT, LONG)['gemini_notice'], g.SKIPPED)
+        for key, value in [('model', '別モデル'), ('account_confirmed', False),
+                           ('subscription_only', False), ('extra_spend', True),
+                           ('global_rules_reviewed', False), ('global_rules', {})]:
+            with self.subTest(key=key):
+                self.record.write_text(json.dumps({**self.eligible, key: value}))
+                self.assertEqual(self.process(REPORT, LONG)['gemini_notice'], g.SKIPPED)
+        self.record.write_text(json.dumps(self.eligible))
         self.binary.unlink()
-        self.assertEqual(g.process(REPORT, LONG)['gemini_notice'], g.SKIPPED)
+        self.assertEqual(self.process(REPORT, LONG)['gemini_notice'], g.SKIPPED)
         self.assertFalse(self.calls)
 
     def test_installed_selector_format(self):
         self.control = 'local-format'
-        self.assertEqual(g.process(REPORT, LONG), REPORT)
+        self.assertEqual(self.process(REPORT, LONG), REPORT)
         self.assertEqual(len(self.outbound), 2)
 
     def test_model_selection(self):
@@ -193,7 +224,7 @@ class Flow(unittest.TestCase):
             with self.subTest(control=control):
                 self.calls.clear()
                 self.control = control
-                self.assertEqual(g.process(REPORT, LONG)['gemini_notice'], g.SKIPPED)
+                self.assertEqual(self.process(REPORT, LONG)['gemini_notice'], g.SKIPPED)
                 self.assertEqual(self.calls, ['models'])
 
     def test_isolation(self):
@@ -202,28 +233,29 @@ class Flow(unittest.TestCase):
                         'rules-changed'):
             with self.subTest(control=control):
                 self.control = control
-                self.assertEqual(g.process(REPORT, LONG)['gemini_notice'], g.SKIPPED)
+                self.assertEqual(self.process(REPORT, LONG)['gemini_notice'], g.SKIPPED)
                 self.assertFalse(self.outbound)
-        self.assertIn(hashlib.sha256('個別の情報は含まない。'.encode()).hexdigest(),
-                      self.log.getvalue())
+        self.assertEqual(self.eligible['global_rules']['.gemini/config/AGENTS.md'],
+                         hashlib.sha256('個別の情報は含まない。'.encode()).hexdigest())
+        self.assertFalse(self.outbound)
         self.assertFalse(any(cwd.exists() for cwd in self.dirs))
 
     def test_no_retry_on_service_failure(self):
         for control in ('quota', 'timeout', 'malformed'):
             self.control = control
             self.outbound.clear()
-            self.assertEqual(g.process(REPORT, LONG), {**REPORT, 'gemini_notice': g.SKIPPED})
+            self.assertEqual(self.process(REPORT, LONG), {**REPORT, 'gemini_notice': g.SKIPPED})
             self.assertEqual(len(self.outbound), 1)
         for response in [[], {'summary': '要約'}, {'terms': []},
                          {'summary': '', 'terms': []}, {'summary': '結論', 'terms': 1}]:
             self.control = ''
             self.checks = [response]
-            self.assertEqual(g.process(REPORT, LONG)['gemini_notice'], g.SKIPPED)
+            self.assertEqual(self.process(REPORT, LONG)['gemini_notice'], g.SKIPPED)
 
     def test_incomplete_check_cannot_publish_rewrite(self):
         self.rewrite = ['設定を残します。']
         self.checks = [{'summary': '設定を残す。'}]
-        self.assertEqual(g.process(REPORT, LONG), {**REPORT, 'gemini_notice': g.SKIPPED})
+        self.assertEqual(self.process(REPORT, LONG), {**REPORT, 'gemini_notice': g.SKIPPED})
 
     def test_declined_send_at_each_stage(self):
         for stage in range(3):
@@ -234,7 +266,7 @@ class Flow(unittest.TestCase):
                 self.edits = [['設定はそのままです。']]
                 self.decline = [['次の配列は'], ['次の報告だけ'],
                                 ['要約「ずれ', '次の報告だけ']][stage]
-                self.assertEqual(g.process(REPORT, LONG), {**REPORT, 'gemini_notice': g.SKIPPED})
+                self.assertEqual(self.process(REPORT, LONG), {**REPORT, 'gemini_notice': g.SKIPPED})
                 self.assertEqual(len(self.outbound), stage)
 
     def test_provenance_and_protection_every_round(self):
@@ -247,7 +279,7 @@ class Flow(unittest.TestCase):
         self.checks = [{'summary': '設定を消す。', 'terms': []}, GOOD]
         self.decline = ['要約「設定を消す。']
         self.edits = [['設定は残します。', '【0】で【1】件を確認。', '【2】 の 【3】 は維持。']]
-        result = g.process(report, LONG)
+        result = self.process(report, LONG)
         self.assertEqual(result, {**report, 'conclusion': '設定は残します。'})
         self.assertEqual(len(self.outbound), 3)
         self.assertEqual(self.outbound[-1], ['設定は残します。', '【0】で【1】件を確認。',
@@ -264,7 +296,7 @@ class Flow(unittest.TestCase):
                          '【0】の【2】件。', '【0】の件。', '【0】の【1】件と変更先 Readme.md。'):
             with self.subTest(proposal=proposal):
                 self.rewrite = [proposal]
-                self.assertEqual(g.process(report, LONG), {**report, 'gemini_notice': g.SKIPPED})
+                self.assertEqual(self.process(report, LONG), {**report, 'gemini_notice': g.SKIPPED})
         with self.assertRaises(Unsafe):
             Protection(['予約済みの【0】'], [])
 
@@ -272,7 +304,7 @@ class Flow(unittest.TestCase):
         report = {**REPORT, 'conclusion': '3件を消しません。'}
         self.rewrite = ['【0】件を消します。']
         self.decline = ['否定が変わって']
-        self.assertEqual(g.process(report, LONG), report)
+        self.assertEqual(self.process(report, LONG), report)
         self.assertEqual(self.outbound[-1], ['【0】件を消しません。'])
         self.assertFalse(self.decline)
 
@@ -281,7 +313,7 @@ class Flow(unittest.TestCase):
         self.checks = [{**GOOD, 'terms': ['まる化', '設定']}] * 3
         self.decline = ['「まる化」', '「まる化」', '否定が変わって', '「まる化」']
         self.edits = [['設定は残します。'], ['設定は削除します。']]
-        result = g.process(REPORT, LONG)
+        result = self.process(REPORT, LONG)
         self.assertEqual(result['conclusion'], '設定は残します。')
         self.assertIn('まる化', result['gemini_notice'])
         self.assertNotIn('設定', result['gemini_notice'])
@@ -299,6 +331,6 @@ class Flow(unittest.TestCase):
                     self.edits = [[hazard]]
                     self.decline = ['要約「ずれ']
                     report = {**REPORT, 'conclusion': hazard} if stage == 'source' else REPORT
-                    self.assertEqual(g.process(report, LONG)['gemini_notice'], g.SKIPPED)
+                    self.assertEqual(self.process(report, LONG)['gemini_notice'], g.SKIPPED)
                     self.assertEqual(len(self.outbound), ('source', 'rewrite', 'retry').index(stage))
                     self.assertNotIn(hazard, ''.join(self.calls))

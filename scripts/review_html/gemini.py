@@ -1,12 +1,14 @@
 """Optional Japanese rewrite and blind intent check for the report CLI."""
 
 import json
+import shutil
 import subprocess
 import sys
 
-from .gemini_session import Session, ask, confirm, read_json
+from .gemini_session import Session, check_record, read_json
 from .gemini_text import Protection, Unsafe, counts, too_long
 from .privacy import sensitive
+from .exchange import Exchange
 
 __all__ = ['counts', 'too_long', 'process']
 
@@ -41,67 +43,77 @@ def _update(report, lines):
     return result
 
 
-def _send(session, protection, instruction, lines):
+FACTS = ('結論', '数値の関係', '否定', '条件')
+
+
+def _send(writer, protection, instruction, lines):
     protection.validate(lines)
     prompt = instruction + '\n' + json.dumps(lines, ensure_ascii=False)
-    if sensitive(prompt) or not confirm(
-            f'送信予定の全文\n{prompt}\n書き手の文章だけで、固有名・数値・パス・コード・'
-            'ファイルの引用・秘密情報・個人情報が残っていないと確認しましたか。'):
+    if sensitive(prompt) or writer.step('send', {'prompt': prompt}) is not True:
         raise Unsafe
-    return read_json(session.call(prompt))
+
+    def invoke():
+        session = Session()
+        protection.validate(lines)
+        if sensitive(prompt):
+            raise Unsafe
+        return read_json(session.call(prompt))
+
+    return writer.step('response', prompt, invoke)
 
 
-def _facts(protection, candidate):
+def _facts(writer, protection, candidate):
     protection.validate(candidate)
-    before = [protection.restore(s) for s in protection.masked]
-    after = [protection.restore(s) for s in candidate]
-    print('原文', json.dumps(before, ensure_ascii=False),
-          '\n書き直し案', json.dumps(after, ensure_ascii=False), file=sys.stderr)
-    return all(confirm(f'原文と比べて{item}が変わっていないことを確認できましたか。')
-               for item in ('結論', '数値の関係', '否定', '条件'))
+    answer = writer.step('facts', dict(
+        original=[protection.restore(s) for s in protection.masked],
+        candidate=[protection.restore(s) for s in candidate], checks=list(FACTS)))
+    # A missing or ambiguous decision is never evidence of factual equivalence.
+    return isinstance(answer, dict) and all(answer.get(item) is True for item in FACTS)
 
 
-def _issues(protection, response):
+def _issues(writer, protection, response):
     if not isinstance(response, dict) or set(response) != {'summary', 'terms'}:
         raise Unsafe
     summary = protection.restore(response['summary'])
     if not isinstance(response['terms'], list):
         raise Unsafe
     terms = [protection.restore(term) for term in response['terms']]
-    issues = []
-    if not confirm(f'要約「{summary}」は元の意図と一致しますか。'):
-        issues.append('要約と意図のずれ')
-    for term in terms:
-        if not confirm(f'「{term}」は既存の用語か、意味を説明した適切な言葉ですか。'):
+    answer = writer.step('intent', dict(summary=summary, terms=terms))
+    if not isinstance(answer, dict) or not isinstance(answer.get('terms'), list):
+        raise Unsafe
+    if len(answer['terms']) != len(terms):
+        raise Unsafe
+    issues = [] if answer.get('summary') is True else ['要約と意図のずれ']
+    for term, accepted in zip(terms, answer['terms']):
+        if accepted is not True:
             issues.append(f'「{term}」の説明')
     return issues
 
 
-def process(report: dict, html: str) -> dict:
-    """Return only fact-checked edits, or the original, plus any required notice."""
+def process(report: dict, html: str, writer=None) -> dict:
+    """Yield a structured check to the agent, or return fact-checked prose."""
     if report.get('kind') != 'implementation' or not too_long(html):
         return report
-    result = report
+    writer = writer or Exchange()
     try:
         protection = Protection(_paragraphs(report), report.get('names', []))
-        session = Session()
+        record = check_record()
+        if not shutil.which('agy'):
+            raise Unsafe
+        writer.start(report, html, record)
         verified = protection.masked
-        candidate = _send(session, protection, REWRITE, verified)
+        candidate = _send(writer, protection, REWRITE, verified)
         for attempt in range(3):
-            if _facts(protection, candidate):
+            if _facts(writer, protection, candidate):
                 verified = candidate
+            response = _send(writer, protection, CHECK, verified)
+            issues = _issues(writer, protection, response)
+            if not issues or attempt == 2:
                 result = _update(report, [protection.restore(s) for s in verified])
-            else:
-                print('事実を確認できない案を破棄しました。', file=sys.stderr)
-            response = _send(session, protection, CHECK, verified)
-            issues = _issues(protection, response)
-            if not issues:
+                if issues:
+                    result['gemini_notice'] = '言葉づかいの指摘が残っています。' + '、'.join(issues)
                 return result
-            if attempt < 2:
-                candidate = read_json(ask(
-                    '意味を確かめて自分で直してください。記号を残し、全文を JSON 配列で入力してください。\n'
-                    + json.dumps(verified, ensure_ascii=False)))
-        return {**result, 'gemini_notice': '言葉づかいの指摘が残っています。' + '、'.join(issues)}
-    except (ValueError, OSError, subprocess.SubprocessError, EOFError, RecursionError):
+            candidate = writer.step('revise', dict(issues=issues, masked=verified))
+    except (Unsafe, OSError, subprocess.SubprocessError, json.JSONDecodeError, RecursionError):
         print('Gemini の処理を中止しました。実地の書き直しは未確認。', file=sys.stderr)
         return {**report, 'gemini_notice': SKIPPED}

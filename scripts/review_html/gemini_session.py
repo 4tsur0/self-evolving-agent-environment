@@ -1,5 +1,7 @@
-"""One interactive, subscription-only agy session. No persisted approvals."""
+"""Read the user's subscription confirmation, then probe isolated agy calls."""
 
+from contextlib import ExitStack
+from datetime import date
 import hashlib
 import json
 import os
@@ -7,6 +9,7 @@ from pathlib import Path
 import re
 import secrets
 import shutil
+import stat
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -35,48 +38,88 @@ def read_json(raw):
     return json.loads(raw, object_pairs_hook=unique)
 
 
-def ask(question):
-    if not sys.stdin.isatty() or not sys.stderr.isatty():
-        raise Unsafe
-    print(question, file=sys.stderr, flush=True)
-    return input()
+def _present(path):
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return False
+    return True
 
 
-def confirm(question):
-    return ask(question + ' 確認できた場合だけ「はい」と入力してください。') == 'はい'
-
-
-def _rules():
+def _rules() -> dict:
     home = Path.home()
-    paths = []
-    for directory in (home, home / '.gemini', home / '.gemini/config'):
-        paths.extend(directory / name for name in RULES)
-        paths.extend((directory / '.agents/rules').glob('*.md'))
-    paths.extend((home / '.gemini/config/rules').glob('*.md'))
+    roots = (home, home / '.gemini', home / '.gemini/config')
+    paths = [root / name for root in roots for name in RULES if _present(root / name)]
+    folders = [root / '.agents/rules' for root in roots] + [home / '.gemini/config/rules']
+    for folder in folders:
+        # glob() can silently turn an unreadable directory into an empty result.
+        if _present(folder):
+            paths.extend(path for path in folder.iterdir() if path.suffix == '.md')
     result = {}
     for path in paths:
-        try:
-            result[str(path.relative_to(home))] = hashlib.sha256(path.read_bytes()).hexdigest()
-        except FileNotFoundError:
-            if path.is_symlink():
-                raise Unsafe
+        if not path.is_file():
+            raise Unsafe
+        result[str(path.relative_to(home))] = hashlib.sha256(path.read_bytes()).hexdigest()
     return result
+
+
+def _private_record():
+    home = Path.home()
+    directory = home / '.config/review-html'
+    # Refuse worktrees, including .git pointer files, even if Git ignores the
+    # record. Never invoke project tools to decide whether to trust a record.
+    if any(_present(ancestor / '.git') for ancestor in (directory, *directory.parents)):
+        raise Unsafe
+
+    # Open each component relative to its verified parent. Do not follow
+    # symlinks or block on a FIFO substituted for the record.
+    with ExitStack() as stack:
+        flags = os.O_RDONLY | os.O_NOFOLLOW
+        fd = None
+        for part in (home, '.config', 'review-html'):
+            fd = os.open(part, flags | os.O_DIRECTORY, dir_fd=fd)
+            stack.callback(os.close, fd)
+        folder = os.fstat(fd)
+        if folder.st_uid != os.geteuid() or stat.S_IMODE(folder.st_mode) != 0o700:
+            raise Unsafe
+        record = os.open('subscription.json', flags | os.O_NONBLOCK, dir_fd=fd)
+        stack.callback(os.close, record)
+        info = os.fstat(record)
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                or info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o600):
+            raise Unsafe
+        with os.fdopen(record, 'r', encoding='utf-8', closefd=False) as source:
+            return read_json(source.read())
+
+
+def check_record() -> dict:
+    """Read-only check of the user's confirmation. No credentials or probes."""
+    try:
+        data = _private_record()
+        if not isinstance(data, dict) or set(data) != {
+                'checked_on', 'account_confirmed', 'subscription_only', 'extra_spend',
+                'model', 'global_rules_reviewed', 'global_rules'}:
+            raise Unsafe
+        if (data['account_confirmed'] is not True or data['subscription_only'] is not True
+                or data['extra_spend'] is not False or data['model'] != MODEL
+                or data['global_rules_reviewed'] is not True
+                or not isinstance(data['checked_on'], str)):
+            raise Unsafe
+        checked = date.fromisoformat(data['checked_on'])
+        if checked.isoformat() != data['checked_on'] or checked > date.today():
+            raise Unsafe
+        if data['global_rules'] != _rules():
+            raise Unsafe
+        return data
+    except (OSError, ValueError, RecursionError):
+        raise Unsafe from None
 
 
 class Session:
     def __init__(self):
+        self.record = check_record()
         self.binary = shutil.which('agy')
-        if not self.binary or not confirm(
-                '現在の公式 agy のアカウントと契約を照合し、契約内だけで利用できますか。'):
-            raise Unsafe
-        if not confirm('管理画面で追加課金が無効であり、API 課金も使わないことを確認しましたか。'):
-            raise Unsafe
-        if ask('公式のモデル選択画面で選べる Hydrogen のモデル名を正確に入力してください。') != MODEL:
-            raise Unsafe
-        self.global_rules = _rules()
-        print('グローバルルールの SHA-256', json.dumps(self.global_rules, ensure_ascii=False),
-              file=sys.stderr)
-        if not confirm('上記とほかの有効なルールを照合し、漏れがなく、プロジェクト情報を含まないと確認しましたか。'):
+        if not self.binary:
             raise Unsafe
         with TemporaryDirectory() as cwd:
             models = self._run(['models'], '', cwd)
@@ -89,7 +132,7 @@ class Session:
         print('隔離を確認済み', file=sys.stderr)
 
     def _run(self, args, prompt, cwd):
-        if _rules() != self.global_rules:
+        if check_record() != self.record:
             raise Unsafe
         # Never inherit API keys, billing or project environment variables.
         keys = ('HOME', 'PATH', 'LANG', 'LC_ALL', 'TMPDIR', 'HTTPS_PROXY', 'HTTP_PROXY',
