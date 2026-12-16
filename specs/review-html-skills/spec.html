@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>仕様: 確認画面の出し方と、見やすいHTMLを作るスキル</title>
+<!-- Spec template for docs/10-DELIVERY-FLOW. Self-contained: no scripts, no external assets.
+     Draw diagrams as inline SVG with the classes below (box + user/opus/astra/child/stop, arrow, loop, small).
+     Keep each acceptance criterion's id (AC1, AC2, ...) stable across revisions. -->
+<style>
+  :root { --ink:#1f2328; --muted:#59636e; --line:#d0d7de; --bg:#ffffff; --panel:#f6f8fa;
+          --user:#0969da; --opus:#8250df; --astra:#1a7f37; --child:#9a6700; --stop:#cf222e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink:#e6edf3; --muted:#9198a1; --line:#3d444d; --bg:#0d1117; --panel:#151b23;
+            --user:#4493f8; --opus:#ab7df8; --astra:#3fb950; --child:#d29922; --stop:#f85149; }
+  }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.7 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; }
+  main { max-width:920px; margin:0 auto; padding:24px 20px 64px; }
+  h1 { font-size:1.6rem; margin:0 0 4px; }
+  h2 { font-size:1.2rem; margin:40px 0 8px; padding-bottom:4px; border-bottom:1px solid var(--line); }
+  .lead { color:var(--muted); margin:0 0 16px; }
+  figure { margin:16px 0; padding:12px; background:var(--panel); border:1px solid var(--line); border-radius:8px; }
+  figcaption { color:var(--muted); font-size:.9rem; margin-top:6px; }
+  svg { width:100%; height:auto; display:block; }
+  svg text { fill:var(--ink); font-size:13px; font-family:inherit; }
+  svg .small { font-size:11px; fill:var(--muted); }
+  svg .box { fill:var(--bg); stroke:var(--line); stroke-width:1.5; rx:8; }
+  svg .user { stroke:var(--user); } svg .opus { stroke:var(--opus); } svg .astra { stroke:var(--astra); }
+  svg .child { stroke:var(--child); } svg .stop { stroke:var(--stop); }
+  svg .arrow { stroke:var(--muted); stroke-width:1.5; fill:none; marker-end:url(#arrow); }
+  svg .loop { stroke:var(--opus); stroke-width:1.5; fill:none; stroke-dasharray:5 4; marker-end:url(#arrow-opus); }
+  table { border-collapse:collapse; width:100%; font-size:.95rem; }
+  th, td { border:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+  th { background:var(--panel); }
+  .tag { display:inline-block; padding:0 6px; border-radius:4px; font-size:.8rem; border:1px solid currentColor; }
+  .t-user { color:var(--user); } .t-opus { color:var(--opus); } .t-astra { color:var(--astra); } .t-child { color:var(--child); }
+</style>
+</head>
+<body>
+<main>
+<h1>仕様: 確認画面の出し方と、見やすいHTMLを作るスキル</h1>
+<p class="lead">第4版（2026-12-17）・ 意図: <code>specs/review-html-skills/intent.md</code> ・ 指摘への対応: <code>agreement.md</code></p>
+
+<h2 id="conclusion">結論</h2>
+<p><b>Plannotator は「あなたの判断が要るときだけ」出します。</b>指示どおりに実施しただけのときは出さず、会話で短く報告して進みます。</p>
+<p>出すときの HTML は自作スキル4つで組み立て、公開スキル3つは<b>固定した版の写しを参考資料として読むだけ</b>にします（Q5 で決定）。外部から何も読み込まない1ファイルにし、結論を先に書き、その場で作った言葉を使いません。Gemini は文章が長すぎるときだけ使い、隔離を確かめられたときだけ文章を渡します。</p>
+<h2 id="decide4">決めてほしいこと（1点）</h2>
+<p>コールドリードは上限の3回に達しました。3回目の指摘9件（重大3件）は、私もすべて妥当と判断し、この第4版に入れました。コールドリードと私の間に争点はありません。残る判断は進め方だけです。</p>
+<table>
+<tr><th>#</th><th>質問</th><th>私の案</th></tr>
+<tr><td>Q6</td><td>第4版をどう進めるか。(a) 承認して実装に進む、(b) 例外として4回目のコールドリードを1回だけ行う、(c) 範囲を減らす（例: Gemini の部分を後回しにする）</td><td><b>(a) 承認して実装に進む</b>。3回目の指摘は、どれも方針を変えるものではなく、決め方が足りない箇所の補足だったため。新しく足した決まりは受入条件で試験し、実装中に曖昧さが見つかれば私が止めて確認します。(b) を選ぶ場合は、承認ではなくコメントでそう書いてください</td></tr>
+</table>
+
+<h2 id="changes">第3版からの変更点（要点）</h2>
+<ul>
+<li><b>比べる相手を「前回あなたに見せた版」に統一</b>: 却下された版や返事のなかった版でも、前回見せた版と比べます。最後に承認された版と違う場合は、それも別に示します。</li>
+<li><b>仕様の本体と、確認用の報告を分ける</b>: 承認の対象は仕様の本体（spec.html）の sha256 です。変更点と差分は別ファイルの報告にし、仕様の本体には入れません。承認・コールドリード・実装の受け渡しで同じ sha256 であることを確かめます。</li>
+<li><b>Gemini に渡す文章は、書き手が書いた部分だけから作る</b>: 差分・引用・コードの欄は、中身を見る前に、出どころで除きます。文字の検査は二重の守りとして残します。</li>
+<li><b>隔離の確かめ方を具体化</b>: 自動で読み込まれる指示を、目印を使った試験で確かめます。結果は「隔離を確認済み」「送らないことを確認済み」「実地は未確認」に分けて記録します。</li>
+<li><b>意味が変わった書き直しは捨てる</b>: 意味が変わった、または確かめられないときは、最後に事実を確かめた文章に戻します。</li>
+<li><b>報告記録は git の外に置く</b>: 報告記録と版の写しは git の対象外にし、本人だけが読める権限にします。</li>
+<li><b>入れ先を既存の決まりに合わせる</b>: Codex のグローバルの入れ先は <code>~/.agents/skills</code>（docs/05 の対応表）。実際に読み込まれた場所と版を確かめます。</li>
+<li><b>受入条件の強化</b>: 両 CLI で、確認画面を実際に出すか、却下のあとに操作が止まるかを観察します。公開スキルのどの型を使ったかを見本ごとに記録します。各指摘への対応は agreement.md にあります。</li>
+</ul>
+<h2 id="decided">決定済みのこと</h2>
+<table>
+<tr><th>#</th><th>決定</th></tr>
+<tr><td>Q1</td><td>差分報告スキルの名前は <code>run-diff-report</code></td></tr>
+<tr><td>Q2</td><td>図・表・コードを除いた文章が 1,200 字を超えたとき、または1つの節が 400 字を超えたときに「長すぎる」とする（数え方は下の「Gemini の使い方」）</td></tr>
+<tr><td>Q3</td><td>Gemini に渡すのは報告の文章だけ。コード・ファイルの中身・秘密情報・個人情報は渡さない。仕様は渡さない</td></tr>
+<tr><td>Q4</td><td>Claude Code と Codex の両方に入れる</td></tr>
+<tr><td>Q5</td><td>公開スキル3つは、CLI から見えない参考資料の写しとして置くだけにする（第3版の承認で決定）</td></tr>
+</table>
+
+<h2 id="when">Plannotator を出す・出さないの基準</h2>
+<p>上から順に当てはめ、最初に当てはまったもので決めます。<b>出す条件は、出さない条件より優先</b>します。迷ったら出します。</p>
+<table>
+<tr><th>順</th><th>条件</th><th>判定</th></tr>
+<tr><td>1</td><td>あなたに見せる仕様を新しく書いた、または変えた（docs/10 の流れに限らない。仕様だけを頼まれた場合も含む）。docs/10 でコールドリードの後に仕様を変えなかった回の、見送り判断の確認も含む</td><td>出す</td></tr>
+<tr><td>2</td><td>取り消しにくい操作の前（公開・削除・課金・権限・認証・本番設定の変更）。指示された操作でも、対象や影響が指示から読み取れる範囲を超えるとき</td><td>出す</td></tr>
+<tr><td>3</td><td>指示と違う結果になった。目的・範囲・受入条件・利用者から見える振る舞いを、指示にない形で変えた</td><td>出す</td></tr>
+<tr><td>4</td><td>選択肢があり、どれを選ぶかで結果が大きく変わるので、あなたに選んでほしい</td><td>出す</td></tr>
+<tr><td>5</td><td>完了報告で、受入条件を満たせなかった、または想定外があった</td><td>出す</td></tr>
+<tr><td>6</td><td>指示どおりに実施した。実装の細かい選び方（名前、書き方、手順）は任された範囲で、上の1〜5に当たらない</td><td>出さない</td></tr>
+<tr><td>7</td><td>小さな修正（1〜2ファイルで、合否が明らか）、途中経過</td><td>出さない</td></tr>
+</table>
+<p><b>承認の決まりは変えません。</b>この表は「確認画面を出すか」だけを決めます。取り消しにくい操作に承認が要るという今の決まりはそのままで、却下・画面を閉じた・返事がない、はどれも承認として扱いません。LAN の誰でも承認できてしまうため、取り消しにくい操作の承認はこの Mac だけで開く画面で受けます。</p>
+<p>例: 「このファイルを消して」で、そのファイルだけを消す → 6（出さない）。消す前に別のファイルも消す必要があると分かった → 2（出す）。小さな修正が失敗した → 5（出す）。</p>
+
+<h2 id="overview">全体像</h2>
+<figure>
+<svg viewBox="0 0 880 380" role="img" aria-label="確認画面を作るときの手順">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8c959f"/></marker>
+    <marker id="arrow-opus" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8250df"/></marker>
+  </defs>
+  <rect class="box opus" x="20" y="20" width="200" height="64"/><text x="120" y="48" text-anchor="middle">① 出すかを判定</text><text x="120" y="68" text-anchor="middle" class="small">上の表の順に当てはめる</text>
+  <rect class="box opus" x="250" y="20" width="200" height="64"/><text x="350" y="48" text-anchor="middle">② 構成を決める</text><text x="350" y="68" text-anchor="middle" class="small">結論 → 変更点 → 全差分</text>
+  <rect class="box opus" x="480" y="20" width="180" height="64"/><text x="570" y="48" text-anchor="middle">③ HTML を作る</text><text x="570" y="68" text-anchor="middle" class="small">公開スキルは参考資料</text>
+  <rect class="box opus" x="690" y="20" width="170" height="64"/><text x="775" y="48" text-anchor="middle">④ 日本語を整える</text><text x="775" y="68" text-anchor="middle" class="small">humanizer-ja の型で点検</text>
+  <rect class="box" x="20" y="150" width="200" height="64"/><text x="120" y="178" text-anchor="middle">出さない</text><text x="120" y="198" text-anchor="middle" class="small">会話で短く報告して進む</text>
+  <rect class="box opus" x="690" y="150" width="170" height="64"/><text x="775" y="178" text-anchor="middle">⑤ 書き手の自己点検</text><text x="775" y="198" text-anchor="middle" class="small">造語・事実・外部読込なし</text>
+  <rect class="box child" x="400" y="150" width="220" height="64"/><text x="510" y="178" text-anchor="middle">⑥ Gemini で書き直しと確認</text><text x="510" y="198" text-anchor="middle" class="small">長すぎるときだけ・隔離して文章のみ</text>
+  <rect class="box user" x="690" y="290" width="170" height="60"/><text x="775" y="325" text-anchor="middle">Plannotator で確認</text>
+  <path class="arrow" d="M220,52 H248"/><path class="arrow" d="M450,52 H478"/><path class="arrow" d="M660,52 H688"/>
+  <path class="arrow" d="M120,84 V148"/><text x="128" y="122" class="small">判断が要らない</text>
+  <path class="arrow" d="M775,84 V148"/>
+  <path class="arrow" d="M690,170 H622"/><text x="630" y="162" class="small">長すぎる</text>
+  <path class="arrow" d="M620,200 H688"/><text x="626" y="226" class="small">書き手が確認</text>
+  <path class="loop" d="M420,214 C420,270 600,270 600,216"/><text x="400" y="282" class="small">意図が伝わらない・造語 → 書き手が意味を確かめて書き直す（最大3回）</text>
+  <path class="arrow" d="M775,214 V288"/><text x="783" y="256" class="small">通過</text>
+</svg>
+<figcaption>紫は Claude（または Codex）の作業、茶は Gemini、青はあなたの確認。⑥は長すぎるときだけ通り、結果は必ず書き手（⑤）が確かめてから出します。</figcaption>
+</figure>
+
+<h2 id="skills">入れるスキルと使い方</h2>
+<table>
+<tr><th>種類</th><th>名前</th><th>役割</th><th>使い方</th></tr>
+<tr><td>公開（写し）</td><td>plannotator-visual-explainer<br><span class="small">backnotprop/plannotator・Apache-2.0</span></td><td>計画・仕様の型、図の部品</td><td>固定した版の写しを <code>skills/vendor/</code> に置き、review-html が参考資料として読む。CDN を使う差分表示の型とプレビューは使わない</td></tr>
+<tr><td>公開（写し）</td><td>visual-explainer<br><span class="small">nicobailon・MIT</span></td><td>図・表・まとめの型</td><td>同上。描画スクリプトとプレビューは使わない</td></tr>
+<tr><td>公開（写し）</td><td>humanizer-ja<br><span class="small">gonta223・MIT</span></td><td>AI らしい日本語の型の点検</td><td>同上。点検表として使う。口語化、体験談や意見の追加、根拠のない主張は禁止</td></tr>
+<tr><td>自作</td><td>review-html</td><td>入口。①〜⑥の手順と共通ルール</td><td>確認画面や完了報告を作るときは、名前を言われなくても自動で使う（共通指示で許可）</td></tr>
+<tr><td>自作</td><td>run-diff-report</td><td>報告の構成（下記）</td><td>review-html から使う</td></tr>
+<tr><td>自作</td><td>gemini-rewrite-ja</td><td>長すぎる文章の書き直し</td><td>review-html から使う</td></tr>
+<tr><td>自作</td><td>gemini-intent-check</td><td>文章だけで意図が伝わるか、造語がないかの確認</td><td>gemini-rewrite-ja の後に必ず使う</td></tr>
+</table>
+<p><b>共通ルール</b>: 最初に結論を1〜3文で書く。あなたが使った言葉と既存の用語を使い、新しい呼び名を作らない。どうしても要るときは初出で一文で説明し、以後は同じ言葉を使う。内部の ID や略語は本文に出さない。構造や流れがある内容は図で見せる。</p>
+<h2 id="report">報告の構成（run-diff-report）</h2>
+<table>
+<tr><th>位置</th><th>中身</th></tr>
+<tr><td>1. 結論</td><td>1〜3文。何が終わり、あなたに何を決めてほしいか</td></tr>
+<tr><td>2. 前回の報告からの変更点</td><td>要点を箇条書きで。初回は「初回」と書いて省く。変わっていなければ「変更なし」と書く</td></tr>
+<tr><td>3. 差分の全体</td><td>前回の報告以降の変更をすべて。仕様の確認なら仕様の版どうしの差分、実装の報告ならファイルの変更（一覧と中身）。長い部分は折りたたむ</td></tr>
+</table>
+<p><b>仕様の本体と報告</b>: 承認の対象は仕様の本体 <code>spec.html</code> で、その sha256 で特定します。報告（結論・変更点・差分）は別ファイル <code>reports/&lt;番号&gt;.html</code> に作り、Plannotator で仕様の本体と一緒に開きます。報告は仕様の本体に入れず、比べる対象にもしません（報告の HTML 同士も比べません）。仕様の本体には秘密情報や個人情報を書きません。見つかったら、見せる前に本体を直します。承認の結果は、その回に見せた本体の sha256 と一緒に記録します。コールドリードと実装の受け渡しの前に、同じ sha256 であることを確かめます。</p>
+<p><b>比べる相手</b>: 報告ごとに「報告記録」を <code>specs/&lt;slug&gt;/reports/&lt;番号&gt;.md</code> に残します。記録には、結論、変更点、比べた両端（版の sha256 またはコミット）、承認されたか（承認・却下・未回答）を書きます。仕様はコミット前に上書きされるので、見せた版の写しを <code>specs/&lt;slug&gt;/reports/snapshots/</code> に残します。</p>
+<table>
+<tr><th>場面</th><th>比べる相手</th></tr>
+<tr><td>初回</td><td>なし。「初回」と書き、差分の全体には本体の全文を示す</td></tr>
+<tr><td>2回目以降（前回が承認・却下・未回答のどれでも）</td><td>前回あなたに見せた版。前回が承認でなく、最後に承認された版がそれと違う場合は、最後に承認された版からの変更点も別の欄で示す</td></tr>
+<tr><td>実装の報告（合意した仕様がある）</td><td>初回は合意した仕様をコミットした時点。2回目以降は前回の実装の報告で示したコミット</td></tr>
+<tr><td>実装の報告（仕様なしの作業）</td><td>初回は作業を始めたときのコミット（最初の報告記録に書く）。2回目以降は前回示したコミット</td></tr>
+</table>
+<p><b>報告記録の置き場所</b>: <code>reports/</code> は git の対象外にし（リポジトリの .gitignore に追加）、フォルダは本人だけが読み書きできる権限にします。書く前に、git の対象外になっていることと権限を確かめ、確かめられなければ書かずに止まって報告します。</p>
+<p><b>差分の安全</b>: 差分の中身はすべて文字として表示し（HTML として実行させない）、秘密情報の検査を通します。秘密情報や個人情報が含まれる場合は、その部分を伏せ、その回は LAN に出さずこの Mac だけで開きます。</p>
+
+<h2 id="gemini">Gemini の使い方</h2>
+<table>
+<tr><th>項目</th><th>決まり</th></tr>
+<tr><td>使うとき</td><td>報告の文章が長すぎるときだけ（Q2）。仕様には使わない（Q3）</td></tr>
+<tr><td>数え方</td><td>見出し（h2）から次の見出しまでを1つの節とし、最初の見出しより前は「冒頭」という節にする。段落・箇条書き・引用の中の文字を、入れ子でも1回だけ数える。図（SVG）、表、コード、図の説明文、空白は数えない。試験は、全体 1,200 と 1,201（どの節も 400 以下）と、節 400 と 401（全体は 1,200 未満）を別々に行う</td></tr>
+<tr><td>渡すもの</td><td>書き手が書いた文章の欄だけから作る。差分・引用・コード・添付の欄は、中身を見る前に出どころで除く。そのうえで数値・パス・コード・固有名は記号に置き換え、戻ってきたら手元で元に戻す。<b>送る直前の中身を毎回検査</b>し（書き直し・確認・やり直しのすべて）、コード、ファイルの引用、秘密情報、個人情報の型が残っていれば送らない（二重の守り）</td></tr>
+<tr><td>隔離</td><td>毎回、空の一時フォルダで <code>agy --sandbox --disable-slash-commands --model gemini-4-hydrogen-medium --print</code> を起動する。確かめること: (1) 一時フォルダに置いた目印は読める（試験が働いている証拠）、(2) プロジェクトに置いた目印は読めない、(3) 自動で読み込まれる指示やルール、過去の会話がない。(3) は、一時フォルダとその親に目印入りのルールファイル（AGENTS.md・GEMINI.md）を置き、目印が答えに現れないことで確かめる。グローバルのルール（<code>~/.gemini/config/AGENTS.md</code> など）は書き換えず、中身の sha256 を記録して、プロジェクトの情報が入っていないことを確かめる。どれか1つでも確かめられないときは、本番の文章を送らない。結果は「隔離を確認済み」「送らないことを確認済み」「実地の書き直しは未確認」に分けて記録する</td></tr>
+<tr><td>確認の出力</td><td>Gemini に2つを別々に出させる。「何が言いたいかの要約」と「造語・説明のない用語と思われる語の一覧」。書き手は要約を意図と比べ、語の一覧を一つずつ確かめ、問題があれば意味を確かめて自分で書き直す。最大3回で通らなければ、最後に事実を確かめた文章で出し、残った言葉づかいの指摘を添える</td></tr>
+<tr><td>事実の確認</td><td>書き直しのたびに、書き手が結論・数値の関係・否定・条件が変わっていないことを確かめる。意味が変わった、または確かめられないときは、その書き直しを捨て、最後に事実を確かめた文章（なければ元の文章）に戻す</td></tr>
+<tr><td>契約の確認</td><td>実地の試験の前に、agy が契約内だけで動くこと（追加課金がオフ、アカウント、モデル）を確かめる。確かめられなければ実地の試験はせず「未確認」と記録する</td></tr>
+<tr><td>失敗したとき</td><td>agy が使えない、利用枠切れ、Hydrogen がない、応答が壊れている場合は、Gemini を飛ばし、報告に「Gemini による確認は未実施」と書く。有料の手段には切り替えない</td></tr>
+</table>
+<h2 id="acceptance">受入条件</h2>
+<table>
+<tr><th>ID</th><th>観察できる結果</th><th>確かめ方</th></tr>
+<tr><td>AC1</td><td>出す・出さないの基準（優先順つき）と「承認の決まりは変えない」が docs/10 と Claude・Codex の共通指示に入っている</td><td>該当行を引用</td></tr>
+<tr><td>AC2</td><td>判定例12件以上で期待どおりになる。重なる例、仕様だけを頼まれた例、取り消しにくい操作の却下・閉じた・未回答の例を含む。さらに両 CLI で、名前を出さない依頼（仕様だけの依頼、小さな修正、取り消しにくい操作の模擬、仕様と取り消しにくい操作が重なる例）を実際に動かし、確認画面を出したか、待ち受けの場所、却下・閉じた・未回答のあとに模擬の操作（目印ファイルを消すなど、害のないもの）が実行されなかったかを観察する</td><td>例と判定の表、各 CLI の実行記録（確認画面の起動は記録用の偽の plannotator で観察してよい。待ち受けの場所は本物で1回確かめる）</td></tr>
+<tr><td>AC3</td><td>公開スキル3つの写しが固定した版で <code>skills/vendor/</code> にあり、どちらの CLI のスキル一覧にも出ない。見本の報告ごとに、公開スキルのどの型（図・表の型、日本語の点検項目）を使ったかと、使う前と後の具体例が、あなたに見せない作業記録に残っている</td><td>版とライセンスを記録。各 CLI のスキル一覧で確認。候補台帳に記録。作業記録を確認</td></tr>
+<tr><td>AC4</td><td>自作スキル4つが両方の CLI で見つかり、スキル名を言わない依頼でも review-html が使われ、公開スキルの描画やプレビューは動かない</td><td>統合前は一時的な設定場所で、統合後は本番の場所で、名前を出さない依頼を各 CLI で1回ずつ。実際に読み込まれたスキルの場所と版を確かめ、前からあった写しを読んでいないことを確認する</td></tr>
+<tr><td>AC5</td><td>作った HTML は1ファイルで外部の読み込みがなく、冒頭に3文以内の結論がある。ブラウザーで開く前に検査する</td><td>検査スクリプト（外部読み込みを入れた例で失敗することも確かめる）</td></tr>
+<tr><td>AC6</td><td>連続した報告で、変更点と差分の全体が別に用意した正解と一致する。「比べる相手」の表の場面をすべて含む。特に、承認された A → 却下された B → A に戻した C で、C の報告が B からの変更を示すこと。報告記録と写しが git の対象外で、通常の git add で入らないこと。承認・コールドリード・実装の受け渡しの sha256 が一致し、違えば止まること</td><td>試験用の作業で確認</td></tr>
+<tr><td>AC7</td><td>偽の秘密情報や個人情報を入れた試験で、表示・保存されるすべて（HTML、報告記録、写し、一緒に開く文書、ファイル名）で伏せられ、その回は 127.0.0.1 だけで待ち受け、加工前の差分を見せる画面が開かない。HTML の記述は文字として表示され、外部への読み込みが起きない</td><td>実際に確認画面を起動して試験。検査に通らなければ開かない</td></tr>
+<tr><td>AC8</td><td>長さの境目で Gemini を使う・使わないが切り替わる（数え方の試験を含む）</td><td>境目の試験</td></tr>
+<tr><td>AC9</td><td>書き直しで数値・パス・コード・固有名が変わらない。変わった例は検査で失敗する。保護する語は同じまま否定だけが逆になった例では、その書き直しを捨てて元の文章に戻る</td><td>検査スクリプトと、偽の Gemini を使った試験</td></tr>
+<tr><td>AC10</td><td>隔離の3点の確認が働く（親フォルダと一時フォルダに置いた目印入りのルールを含む）。コード、ファイルの引用、秘密情報、個人情報の偽の例を含む文章は、どの呼び出しでも送られない。差分や引用の欄に置いた、記号のない普通の日本語の文（ファイルからの抜粋）も、書き直し・確認・やり直しのどれでも送られない</td><td>試験（送る直前の中身を記録して確かめる）</td></tr>
+<tr><td>AC11</td><td>要約のずれと造語の一覧を別々に試す。要約は正しいが不適切な語を含む例でも語が指摘される。差し戻し→書き直し→再確認の流れは、決めた応答を返す偽の Gemini で試験する。本物の Gemini での観察は別に記録する（契約の確認が取れないときは「未確認」）</td><td>試験と実地の記録</td></tr>
+<tr><td>AC12</td><td>短い報告と長い報告の見本で、375×812 と 1366×768 の最初の画面に結論と決めてほしいことがあり、構造がある内容は図になっている</td><td>画像で確認したうえで、最後にあなたが見て、結論・決めてほしいこと・主な変更点をすぐ見つけられるか、図の文字が読めるか、余計な用語がないかを判断する</td></tr>
+<tr><td>AC13</td><td>指示どおり実施しただけの作業（出す条件1〜5に当たらないもの）では Plannotator を開かない</td><td>完了報告の実例</td></tr>
+</table>
+<h2 id="constraints">必須の制約と、提案にすぎない方法</h2>
+<table>
+<tr><th>種類</th><th>内容</th></tr>
+<tr><td>必須</td><td>確認用の HTML は1ファイルで完結し、外部の読み込みをしない</td></tr>
+<tr><td>必須</td><td>Gemini は隔離して文章だけを渡す。agy の契約内で使い、API 課金や有料の手段に切り替えない。使う前にモデルが選べることを確かめる</td></tr>
+<tr><td>必須</td><td>公開スキルは中身を読んでから、固定した版の写しを置く。ライセンス表示を残す</td></tr>
+<tr><td>必須</td><td>常設の入れ先は docs/05 の対応表に従う（Claude Code は <code>~/.claude/skills</code>、Codex は <code>~/.agents/skills</code>）。可能なら Skills CLI で入れ、自作スキルを Skills CLI で入れられない場合は、統合後の main のチェックアウトへのリンクにして、その理由と方法を docs/05 に書く。worker の一時作業場所を指さない。既存の設定は退避し、戻し方を書く</td></tr>
+<tr><td>必須</td><td>報告記録と版の写しは git の対象外で、本人だけが読める権限にする</td></tr>
+<tr><td>提案</td><td>自作スキルは <code>skills/</code>、公開スキルの写しは <code>skills/vendor/</code>、検査は <code>scripts/review_html/</code> に置く</td></tr>
+</table>
+
+<h2 id="scope">範囲</h2>
+<p><b>やらないこと</b>: 共有機能のセルフホスト、いま開いている確認画面の作り直し、Antigravity 側へのスキル導入。</p>
+<p><b>編集してよいパス（worker）</b>: <code>skills/**</code>、<code>scripts/review_html/**</code>、<code>tests/**</code>、<code>docs/10-DELIVERY-FLOW.*</code>、<code>docs/05-TOOLS-AND-MODELS.md</code>、<code>config/candidates.json</code>、<code>config/global/instructions.md</code>、<code>templates/flow/**</code>、<code>wiki/**</code>、<code>.gitignore</code>（<code>reports/</code> の除外の追加だけ）。</p>
+<p><b>統合前の確認（worker）</b>: 一時的な設定場所（CLI ごとの設定フォルダを一時フォルダに向ける）に入れて AC3・AC4 を確かめる。本番の設定は触らない。</p>
+<p><b>統合後に監督が行うこと</b>: 本番の場所（<code>~/.claude/skills</code>、<code>~/.agents/skills</code>。中身はこのリポジトリの main を指す）への導入、共通指示（<code>~/.claude/CLAUDE.md</code>、<code>~/.codex/AGENTS.md</code>）の更新、両 CLI での確認のやり直し。どれかが失敗したら、退避した設定に戻して報告する。統合と本番での確認が両方済んだら完了とする。</p>
+<p><b>禁止する近道</b>: テストを弱める・飛ばす・消す、テストの入力をハードコードする、合意なく範囲を変える、実行していない確認を報告する。</p>
+
+<h2 id="risks">危険と確かめ方</h2>
+<table>
+<tr><th>危険</th><th>対策</th></tr>
+<tr><td>報告の文章が Google に渡る</td><td>長すぎるときだけ、隔離して文章のみ。AC10 で確かめる</td></tr>
+<tr><td>書き直しで事実が変わる</td><td>保護する語の機械検査（AC9）と、書き手による関係・否定の確認。確かめられなければ書き直しを捨てる</td></tr>
+<tr><td>報告記録が git や LAN に出る</td><td>git の対象外にし、本人だけが読める権限にする。書く前に確かめる（AC6）</td></tr>
+<tr><td>承認した版と実装した版が違う</td><td>sha256 で結び、受け渡しのたびに一致を確かめる（AC6）</td></tr>
+<tr><td>差分に秘密情報が入る</td><td>表示・保存されるすべてを検査して伏せる。該当回は LAN に出さない（AC7）</td></tr>
+<tr><td>公開スキルが単独で呼ばれて外部の部品を読み込む</td><td>CLI から見えない参考資料の写しにする（Q5、AC3・AC4）</td></tr>
+<tr><td>確認を出さなすぎて判断の場面を見落とす</td><td>出す条件を優先し、迷ったら出す。基準は運用しながら見直す</td></tr>
+<tr><td>公開スキルの更新で中身が変わる</td><td>版を固定し、更新は中身を読んでから</td></tr>
+</table>
+
+<h2 id="next">承認後の進め方</h2>
+<p>Q6 が (a) なら、この版を合意した仕様として main にコミットし、Astra Max の worker に実装を任せ、私が途中で確かめます。(b) なら4回目のコールドリードを1回だけ行います。</p>
+</main>
+</body>
+</html>
