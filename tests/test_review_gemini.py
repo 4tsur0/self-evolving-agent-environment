@@ -177,6 +177,8 @@ class Flow(unittest.TestCase):
             self.outbound.append(lines)
             if self.control == 'quota':
                 raise subprocess.CalledProcessError(1, argv)
+            if self.control == 'invalid-encoding':
+                raise UnicodeDecodeError('utf-8', b'\xff', 0, 1, 'invalid start byte')
             if self.control == 'timeout':
                 raise subprocess.TimeoutExpired(argv, options['timeout'])
             if operation == g.REWRITE:
@@ -241,7 +243,7 @@ class Flow(unittest.TestCase):
         self.assertFalse(any(cwd.exists() for cwd in self.dirs))
 
     def test_no_retry_on_service_failure(self):
-        for control in ('quota', 'timeout', 'malformed'):
+        for control in ('quota', 'timeout', 'malformed', 'invalid-encoding'):
             self.control = control
             self.outbound.clear()
             self.assertEqual(self.process(REPORT, LONG), {**REPORT, 'gemini_notice': g.SKIPPED})

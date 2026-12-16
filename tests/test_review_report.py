@@ -40,6 +40,9 @@ if decision == "startup":
     sys.exit(2)
 if decision == "none":
     sys.exit(1)
+if decision == "ambiguous":
+    print('{"decision":"rejected","decision":"approved"}')
+    sys.exit(0)
 if decision == "garbled":
     print('approved')
     sys.exit(0)
@@ -289,6 +292,11 @@ class Reports(unittest.TestCase):
         self.show(SPEC, "startup", 2)
         self.assertFalse(self.reports.exists())
         self.assertEqual(self.show(SPEC, "garbled", 1)["status"], "未回答")
+
+    def test_ambiguous_response_is_not_approval(self):
+        self.spec.write_text(A)
+        self.assertEqual(self.show(SPEC, "ambiguous", 1)["status"], "未回答")
+        self.invoke("verify", "order", "cold-read", sha(A), rc=2)
 
     def test_only_inert_sanitized_artifacts_are_shown_and_saved(self):
         self.spec.write_text(A)

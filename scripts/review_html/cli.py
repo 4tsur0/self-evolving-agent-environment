@@ -39,8 +39,8 @@ def annotate(documents, local):
             return "未回答", ""
         require(result.returncode != 2, "確認画面を起動できませんでした。")
         try:
-            response = json.loads(result.stdout) if result.stdout else {}
-        except (UnicodeError, ValueError):
+            response = read_json(result.stdout) if result.stdout else {}
+        except (UnicodeError, ValueError, RecursionError):
             response = {}
         if not isinstance(response, dict):
             response = {}

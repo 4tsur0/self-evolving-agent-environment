@@ -114,6 +114,6 @@ def process(report: dict, html: str, writer=None) -> dict:
                     result['gemini_notice'] = '言葉づかいの指摘が残っています。' + '、'.join(issues)
                 return result
             candidate = writer.step('revise', dict(issues=issues, masked=verified))
-    except (Unsafe, OSError, subprocess.SubprocessError, json.JSONDecodeError, RecursionError):
+    except (Unsafe, OSError, UnicodeError, subprocess.SubprocessError, json.JSONDecodeError, RecursionError):
         print('Gemini の処理を中止しました。実地の書き直しは未確認。', file=sys.stderr)
         return {**report, 'gemini_notice': SKIPPED}
