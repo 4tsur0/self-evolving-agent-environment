@@ -1,5 +1,7 @@
 """One ordered decision for presentation only. This module cannot authorize actions."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 
 RULES = (

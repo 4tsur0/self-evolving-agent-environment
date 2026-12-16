@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -13,6 +14,18 @@ NAMES = ("review-html", "run-diff-report", "gemini-rewrite-ja", "gemini-intent-c
 
 
 class Install(unittest.TestCase):
+    def test_system_python_outside_mise_project(self):
+        # Agent shells on macOS may resolve python3 to Apple's Python 3.9.
+        python = "/usr/bin/python3" if sys.platform == "darwin" else sys.executable
+        with tempfile.TemporaryDirectory() as project:
+            request = Path(project) / "input.json"
+            request.write_text('{"kind":"implementation","signals":["requested"]}')
+            run = subprocess.run([python, "-I", str(ROOT / "scripts/review_html"),
+                                  "show", "sample", "--input", request],
+                                 cwd=project, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertIn('"shown": false', run.stdout)
+
     def test_install_and_restore(self):
         doc = (ROOT / "docs/05-TOOLS-AND-MODELS.md").read_text()
         section = doc.split('<a id="review-install"></a>')[1].split('<a id="gemini-confirmation"></a>')[0]

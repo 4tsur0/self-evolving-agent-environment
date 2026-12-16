@@ -1,5 +1,7 @@
 """Private, ordered report records for one project and one task."""
 
+from __future__ import annotations
+
 import difflib
 import fcntl
 import hashlib
