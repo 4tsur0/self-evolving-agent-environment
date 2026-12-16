@@ -33,6 +33,7 @@
    ```
    Orca の端末やチャット型タブでは、`$ENV/scripts/run-notify --detach --title 仕様の確認 -- plannotator annotate …` で起動して手番を終える。承認されれば `ok: true`、コメント付きで返されれば `ok: false` の通知で監督が再開する（`--require-approval` は承認以外で終了値 1 を返す）。判定は通知ではなく結果の JSON で行う。Claude Code の通常のセッションでは、Bash のバックグラウンド実行の完了通知を使ってもよい。
    既定で LAN に公開する（2026-12-15 に利用者が決定）。`~/.zshenv` で `PLANNOTATOR_REMOTE=1` と `PLANNOTATOR_PORT=19432-19441` を設定している。画面は `http://<MacのIP>:19432/` で開く（表示される URL は localhost のままなので、IP に読み替える）。待ち受けは 0.0.0.0 でログインもないため、同じネットワークの誰でも閲覧と承認ができる。画面は承認かコメントで閉じる。外に出したくない回は `PLANNOTATOR_REMOTE=0` を付け、tailnet にだけ https で出したいときは `--tailscale` を付ける（Tailscale が起動している必要がある）。
+   外部への送信は既定ですべて止めている（2026-12-16 に利用者が決定）。`~/.zshenv` と `~/.plannotator/config.json` の両方で、共有リンクと短縮リンクのアップロード（`PLANNOTATOR_SHARE=disabled`。共有先と短縮リンクの送り先も閉じたローカルのポートに向けて二重に止める）、Ask AI などの AI 機能（`PLANNOTATOR_AI=disabled`）、Jina による URL 変換、更新確認と自動更新、git の remote 確認、パッケージ照会、匿名 ping と利用統計（`NO_ANON_PING`、`DO_NOT_TRACK`）を止めている。共有がどうしても必要になったら、公式の共有ポータルと暗号化ペーストを自分で立てられる（非推奨の機能。認証はなく、HTTPS と接続制限は自前で用意する）。
 3. コメントを反映して出し直し、承認されるまで繰り返す。利用者による確認（Plannotator）の回数に上限は設けない（2026-12-15 に利用者が決定）。
 
 ## ② コールドリードと三者合意
