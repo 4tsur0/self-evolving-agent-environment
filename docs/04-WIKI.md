@@ -62,7 +62,7 @@ python3 scripts/check_wiki.py /absolute/path/to/project
 ### モデルと分担の選択をWikiに戻す
 
 - **着手時**　判断に役立つときだけProjectの `wiki/lessons.md` と[共通の選択例](../wiki/models/current.md)の該当箇所を確認する。モデル名に加え、作業規模・難度・合格条件・利用可能な検証手段が似ているかを見る。
-- **完了・中断時**　次回の判断が変わる観測があれば、親が許可範囲で[Projectの記入例](../templates/project/wiki/lessons.md)に沿って該当項目と履歴を更新する。既存のProjectにも同じ書式を使える。書き込み権限がなければ更新案に留める。全タスクの全文保存や定期ジョブは不要。
+- **完了・中断時**　次回の判断が変わる観測があれば、親が[Projectの記入例](../templates/project/wiki/lessons.md)に沿って該当項目と履歴を承認なしで更新する（2026-12-15に利用者が許可）。既存のProjectにも同じ書式を使える。全タスクの全文保存や定期ジョブは不要。
 - **再評価時**　例として、仕様の抜けを見つけて入力を補ったうえでEffortも上げた場合、改善をEffortだけの効果とは判定できない。次は入力を固定して比較する。失敗や逆効果も残し、適用条件を絞る。Globalへの反映は一般化・機密除去・承認を経て行う。
 
 ### Ingest / Query / Learn / Lint

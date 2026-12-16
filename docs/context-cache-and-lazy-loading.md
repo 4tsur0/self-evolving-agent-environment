@@ -1,6 +1,6 @@
 # 公式CLIの初期コンテキストを小さく保ち、キャッシュを活かす
 
-調査日 2026-12-12 JST ｜ Claude Code・Codex・Antigravity CLI ｜ [Phase 2 調査](phase2-context-optimization-oss-guide.md)の補足 ｜ 設定変更前の提案。適用後は[Codexの実測](qualification/codex-baseline.md)を参照
+調査日 2026-12-12 JST ｜ Claude Code・Codex・Antigravity CLI ｜ OSS候補の採否は [config/candidates.json](../config/candidates.json) ｜ 設定変更前の提案。適用後は[Codexの実測](qualification/codex-baseline.md)を参照
 
 **この環境では、まず共通指示を短いまま維持し、個別手順を条件付きで読み、長いツール結果を会話に入れる前に絞る。** 同じ目的の作業中は冒頭を安定させ、調査結果や進捗は末尾に差分だけ足す。長い履歴で見落としや再探索が増えた時点で、原典に戻れる引き継ぎを作って圧縮する。
 
@@ -25,7 +25,7 @@
 | [AGENTS.md](../AGENTS.md) と [CLAUDE.md](../CLAUDE.md) | 1,121 B と 11 B。後者は前者を参照 | Claudeのインポート先も入力になる。現状は短く、規則削減の優先度は低い |
 | [共通指示の配布元](../config/global/instructions.md) | 1,551 B。手動マージ用 | 実ユーザー設定への適用は未確認。リポジトリ指示との重複を点検する |
 | [新規Projectの雛形](../templates/project/AGENTS.md) | `AGENT-ENVIRONMENT.md` を読む指示あり | 参照を一段増やしても毎回読むなら負荷は残る。変更案では必須制約を常設し、選択手順だけ条件付きにする |
-| [Wiki入口](../wiki/index.md)・[設計書](00-ARCHITECTURE.md)・[Phase 2](phase2-context-optimization-oss-guide.md) | 673 B・5,545 B・112,493 B | 入口で該当文書を選び、見出しから必要な節へ。大きい文書の存在だけでは初期負荷にならない |
+| [Wiki入口](../wiki/index.md)・[設計書](00-ARCHITECTURE.md)・Phase 2 調査（2026-12-15削除） | 673 B・5,545 B・112,493 B | 入口で該当文書を選び、見出しから必要な節へ。大きい文書の存在だけでは初期負荷にならない |
 | CLI | Claude Code 2.1.345、codex-cli 0.177.1、RTK 1.3.0 | `agy` と `plannotator` は調査時のPATHで未検出。Antigravityは公開仕様ベース。Codexの版表示時にPATH別名作成の権限警告あり |
 
 **最初の切り分け**　同じ場所・モデル・権限で、公式CLI単体とOrca等からの起動を比較する。最初の依頼、指示ファイル、メモリ、Skill一覧、MCP定義、起動Hook、タスク説明の重複を順に確認する。起動直後の表示と最初のリクエストの使用量を別々に残す。表示のない内訳は不明とする。ホストが毎回過去ログや全差分を付けるかは検証項目であり、現状の断定ではない。

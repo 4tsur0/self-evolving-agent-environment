@@ -57,4 +57,4 @@ def fixture(pair):
 
 ## 設計との対応
 
-[00](../00-ARCHITECTURE.md)・[01](../01-SETUP.md)で所有者と認証、[02](../02-MACRO.md)・[03](../03-HUMAN-AND-MICRO.md)でOrcaとレビュー、[04](../04-WIKI.md)・[05](../05-TOOLS-AND-MODELS.md)でWikiとツール、[06](../06-EVOLUTION.md)・[07](../07-OPERATIONS.md)・[08](../08-ACCEPTANCE.md)で比較条件・復旧・合否を確認。[v1.4](../autonomous-multi-agent-practices-v1.4.md)の第4・6・9・10・12・13章に従い、旧Inbox導入例を標準から外し、単体試験から開始。[Phase 2](../phase2-context-optimization-oss-guide.md)と[キャッシュ調査](../context-cache-and-lazy-loading.md)の観点で品質、総入力、読取、時間を分けた。
+[00](../00-ARCHITECTURE.md)・[01](../01-SETUP.md)で所有者と認証、[02](../02-MACRO.md)・[03](../03-HUMAN-AND-MICRO.md)でOrcaとレビュー、[04](../04-WIKI.md)・[05](../05-TOOLS-AND-MODELS.md)でWikiとツール、[06](../06-EVOLUTION.md)・[07](../07-OPERATIONS.md)・[08](../08-ACCEPTANCE.md)で比較条件・復旧・合否を確認。v1.4（2026-12-15に削除）の第4・6・9・10・12・13章に従い、旧Inbox導入例を標準から外し、単体試験から開始。Phase 2 調査（同日削除）と[キャッシュ調査](../context-cache-and-lazy-loading.md)の観点で品質、総入力、読取、時間を分けた。

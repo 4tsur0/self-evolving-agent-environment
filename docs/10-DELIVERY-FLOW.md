@@ -1,11 +1,11 @@
 # 依頼から実装までの進め方（合意ループと監督つき実装）
 
-小さな修正以外の実装依頼は、この流れで進める（[図解](10-DELIVERY-FLOW.html)）。仕様の合意までは Claude Opus 5.5（以下、監督）がまとめ役になる。実装は GPT-6.3 Astra Max が担当し、監督は実装中も定期的に確認して、続けさせるか、直させるか、止めるかを決める。小さな修正（1〜2ファイルで、受入条件が自明なもの）はこの流れを使わず、[09-SUPERVISION](09-SUPERVISION.md) の検査だけで進める。
+小さな修正以外の実装依頼は、この流れで進める（[図解](10-DELIVERY-FLOW.html)）。仕様の合意までは Claude Opus 5.5（以下、監督）がまとめ役になる。実装は Orca worker が担当し（既定は GPT-6.3 Astra Max。監督が難度や使える検証手段に合わせて別のモデル・Effortを選んでよく、その理由を `supervision.md` に書く）、監督は実装中も定期的に確認して、続けさせるか、直させるか、止めるかを決める。小さな修正（1〜2ファイルで、受入条件が自明なもの）はこの流れを使わず、[09-SUPERVISION](09-SUPERVISION.md) の検査だけで進める。
 
 ```
 依頼 → ①要件化と利用者確認（承認まで繰り返す）
      → ②コールドリード → 監督が対応を決める → 利用者確認（三者合意まで繰り返す）
-     → ③実装（Astra Max）＋監督の定期確認（継続／軌道修正／停止）
+     → ③実装（既定 Astra Max）＋監督の定期確認（継続／軌道修正／停止）
      → ④受入（不合格なら差し戻し）→ 統合
 ```
 
@@ -37,10 +37,10 @@
 
 ## ② コールドリードと三者合意
 
-1. 承認された版を、文脈を持たない新しい Astra Max のセッションに読ませる（[依頼文のひな形](../templates/flow/coldread.md)）。渡すのは仕様と意図だけで、リポジトリは読み取り専用で探索させる。過去の指摘や監督の判断は渡さず、毎回独立に評価させる。
+1. 承認された版を、文脈を持たない新しいセッション（既定は Astra Max）に読ませる（[依頼文のひな形](../templates/flow/coldread.md)）。渡すのは仕様と意図だけで、リポジトリは読み取り専用で探索させる。過去の指摘や監督の判断は渡さず、毎回独立に評価させる。
    ```
    $ENV/scripts/run-notify --detach --title コールドリード -- codex exec --ephemeral -p review -m gpt-6.3-astra \
-     -c 'model_reasoning_effort="max"' --json -o <一時フォルダ>/coldread.md "<ひな形を埋めた依頼文>"
+     -c 'model_reasoning_effort="<選んだEffort。既定 max>"' --json -o <一時フォルダ>/coldread.md "<ひな形を埋めた依頼文>"
    ```
    結果を `coldread-<n>.md` として保存する。
 2. 監督が指摘を前回までの記録と照らし合わせ、指摘ごとに採用（spec を直す）か見送り（理由を書く）かを決めて、`agreement.md` に記録する。
@@ -57,10 +57,10 @@
 
 ## ③ 実装と監督
 
-**依頼**　合意した `spec.html` のパスと sha256、[作業の取り決め](../templates/flow/worker-protocol.md) を書いた依頼文を作り、Astra Max の Orca worker に渡す。合意した `spec.html` そのものは書き換えない。
+**依頼**　合意した `spec.html` のパスと sha256、[作業の取り決め](../templates/flow/worker-protocol.md) を書いた依頼文を作り、Orca worker（既定は Astra Max）に渡す。合意した `spec.html` そのものは書き換えない。
 ```
 orca orchestration worker-start --environment local --repo path:<プロジェクト> --worktree new-top-level --base-branch main \
-  --agent codex --model gpt-6.3-astra --effort max --task-title "<日本語の作業名>" --spec-file <spec＋取り決め> --timeout-ms <余裕のある上限>
+  --agent codex --model <選んだモデル。既定 gpt-6.3-astra> --effort <選んだEffort。既定 max> --task-title "<日本語の作業名>" --spec-file <spec＋取り決め> --timeout-ms <余裕のある上限>
 ```
 返ってきた dispatch ID と task ID、worktree、base を `supervision.md` に書く。worker 用の worktree は、Orca が委譲のために作るものとして認められている（全体指示の Worktree handoff）。
 
@@ -111,7 +111,7 @@ python3 $ENV/scripts/supervise/checkpoint.py --worktree <workerのworktree> --ba
 |---|---|
 | 継続 | 次のタイマーを仕掛ける。間隔は、最初が 10 分、問題がなければ 20〜30 分、直させた直後は 10 分 |
 | 軌道修正（仕様の範囲内） | `orca orchestration send --to dispatch:<id> --type handoff --subject … --body …` で送り、着手したことを返信させる。作業中の worker には、次にツールを呼ぶ区切りで手番に割り込んで届く（2026-12-15 に確認。Codex では `--interrupt` が使えず、通常の配送になる）。次の確認で返信と差分を確かめ、従っていなければ停止する |
-| 停止 | `orca orchestration worker-stop --dispatch <id>` で止める。結果が `stop_unknown` のときは、`worker-show` で止まったことを確かめるまで次を起動しない。同じ仕様でやり直すときは `worker-start --task <task id> --retry-of <dispatch id> --agent codex --model gpt-6.3-astra --effort max` で、同じ worktree で再開させる（`--repo` と `--base-branch` は付けない）。修正の指示は、再開後に handoff で送る |
+| 停止 | `orca orchestration worker-stop --dispatch <id>` で止める。結果が `stop_unknown` のときは、`worker-show` で止まったことを確かめるまで次を起動しない。同じ仕様でやり直すときは `worker-start --task <task id> --retry-of <dispatch id> --agent codex --model <モデル> --effort <Effort>`（前回と変えるときは理由を `supervision.md` に書く） で、同じ worktree で再開させる（`--repo` と `--base-branch` は付けない）。修正の指示は、再開後に handoff で送る |
 | 仕様の変更が必要 | 止めてから、②に戻って合意をやり直す。合意した版を監督だけで変えることはしない |
 
 判断と理由は 1 行ずつ `supervision.md` に書く。
@@ -142,7 +142,7 @@ Excalidraw（手書き風の図。`.excalidraw` は JSON のファイル）は�
 
 ## Claude が使えないとき
 
-監督は Opus が既定である。Claude の利用上限などで続けられないときは、新しい工程に進まず、状況を利用者に伝える。利用者が Codex から指示した場合に限り、Codex の別セッション（Astra Max）が監督を代わる。そのときは `specs/<slug>/` の記録（`supervision.md` の dispatch ID と base）を引き継ぐ。コールドリードには、監督役とは別の新しいセッションを毎回使う。
+監督は Opus が既定である。Claude の利用上限などで続けられないときは、新しい工程に進まず、状況を利用者に伝える。利用者が Codex から指示した場合に限り、Codex の別セッション（既定は Astra Max）が監督を代わる。そのときは `specs/<slug>/` の記録（`supervision.md` の dispatch ID と base）を引き継ぐ。コールドリードには、監督役とは別の新しいセッションを毎回使う。
 
 ## 確認したこと（2026-12-15）
 
