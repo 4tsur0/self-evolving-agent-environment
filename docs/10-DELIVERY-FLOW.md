@@ -64,7 +64,7 @@
 1. 承認された版を、文脈を持たない新しいセッション（既定は Astra Max）に読ませる（[依頼文のひな形](../templates/flow/coldread.md)）。渡すのは仕様と意図だけで、リポジトリは読み取り専用で探索させる。過去の指摘や監督の判断は渡さず、毎回独立に評価させる。
    ```
    python3 -I "$ENV/scripts/review_html" verify "$slug" cold-read "$approved_sha256" && \
-   $ENV/scripts/run-notify --detach --title コールドリード -- codex exec --ephemeral -p review -m gpt-6.3-astra \
+   $ENV/scripts/run-notify --detach --show --title コールドリード -- codex exec --ephemeral -p review -m gpt-6.3-astra \
      -c 'model_reasoning_effort="<選んだEffort。既定 max>"' --json -o <一時フォルダ>/coldread.md "<ひな形を埋めた依頼文>"
    ```
    照合の失敗時は止める。照合した版は `reports/cold-read.sha256` に記録される。コールドリード自体の完了は別に結果で確かめる。成功時は渡した SHA-256 全64桁を `cold_read_sha256` として控える。結果を `coldread-<n>.md` として保存する。

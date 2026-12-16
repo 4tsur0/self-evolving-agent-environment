@@ -155,5 +155,90 @@ class RunNotifyTest(unittest.TestCase):
             self.assertFalse(rec['notify']['sent'])
 
 
+    def show_env(self, root, fail=''):
+        # A fake orca that answers the --show calls and logs every call.
+        fake = root / 'orca'
+        fake.write_text("""#!/usr/bin/env python3
+import json, os, sys
+a = sys.argv[1:]
+with open(os.environ['ORCA_LOG'], 'a') as f:
+    f.write(json.dumps(a) + '\\n')
+fail = os.environ.get('FAKE_FAIL', '')
+key = ' '.join(a[:2])
+if fail and fail in key:
+    print(json.dumps({'ok': False, 'error': {'code': 'x'}})); sys.exit(1)
+res = {'orchestration run-current': {'runId': 'run_t'},
+       'orchestration task-create': {'taskId': 'task_t', 'status': 'ready'},
+       'terminal create': {'terminal': {'handle': 'term_view'}}}.get(key, {})
+print(json.dumps({'ok': True, 'result': res}))
+""")
+        fake.chmod(0o755)
+        return {'PATH': f"{root}:{os.environ['PATH']}", 'ORCA_LOG': str(root / 'calls'),
+                'ORCA_TERMINAL_HANDLE': 'lead', 'RUN_NOTIFY_MONITOR_INTERVAL': '0.05', 'FAKE_FAIL': fail}
+
+    def calls(self, root):
+        path = root / 'calls'
+        return [json.loads(l) for l in path.read_text().splitlines()] if path.exists() else []
+
+    def test_show_creates_dispatched_task_and_closes_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = self.show_env(root)
+            d = root / 'run'
+            p = run('--detach', '--show', '--title', 'コールドリード', '--dir', str(d), '--', 'sh', '-c', 'exit 3', env=env)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual(json.loads(p.stdout)['orca']['task'], 'task_t')
+            rec = json.loads(self.wait_for(d / 'completion.json', lambda t: 'orca_task' in json.loads(t)))
+            self.assertEqual(rec['orca_task'], {'status': 'failed', 'error': None})
+            calls = self.calls(root)
+            kinds = [' '.join(c[:2]) for c in calls]
+            self.assertEqual(kinds[:4], ['orchestration run-current', 'orchestration task-create',
+                                         'terminal create', 'orchestration dispatch'])
+            create = calls[1]
+            self.assertEqual(create[create.index('--task-title') + 1], 'コールドリード')
+            term = calls[2]
+            self.assertEqual(term[term.index('--title') + 1], 'コールドリード')
+            self.assertIn('--view', term[term.index('--command') + 1])
+            dispatch = calls[3]
+            self.assertEqual(dispatch[dispatch.index('--to') + 1], 'term_view')
+            update = [c for c in calls if c[:2] == ['orchestration', 'task-update']]
+            self.assertEqual(len(update), 1)
+            self.assertEqual(update[0][update[0].index('--status') + 1], 'failed')
+            self.assertEqual(update[0][update[0].index('--id') + 1], 'task_t')
+
+    def test_show_failure_does_not_stop_the_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = self.show_env(root, fail='task-create')
+            d = root / 'run'
+            p = run('--detach', '--show', '--dir', str(d), '--', 'true', env=env)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            rec = json.loads(self.wait_for(d / 'completion.json', lambda t: 'notify' in json.loads(t)))
+            self.assertTrue(rec['ok'])
+            self.assertIsNone(rec.get('orca_task'))
+            info = json.loads((d / 'show.json').read_text())
+            self.assertIsNone(info['task'])
+            self.assertEqual(info['terminal'], 'term_view')
+            self.assertFalse(any(c[:2] == ['orchestration', 'task-update'] for c in self.calls(root)))
+
+    def test_view_follows_codex_events_until_completion(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / 'stdout.txt').write_text(
+                '{"type":"item.started","item":{"type":"command_execution","command":"ls specs"}}\n'
+                '{"type":"item.completed","item":{"type":"agent_message","text":"- id: C1\\n  severity: note"}}\n'
+                '{"type":"turn.completed"}\n')
+            (d / 'stderr.txt').write_text('')
+            (d / 'completion.json').write_text(json.dumps({'ok': True, 'exit_code': 0}))
+            p = run('--view', str(d), '--', 'codex')
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertIn('$ ls specs', p.stdout)
+            self.assertIn('💬 - id: C1 severity: note', p.stdout)
+            self.assertIn('完了: 終了値 0', p.stdout)
+
+    def test_show_requires_detach(self):
+        p = run('--show', '--', 'true')
+        self.assertEqual(p.returncode, 2)
+
 if __name__ == '__main__':
     unittest.main()

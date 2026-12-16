@@ -2,7 +2,7 @@
 """Run a one-shot agent command, record how it ended, then wake the lead through Orca.
 
 Usage:
-  scripts/run-notify [--detach] [--to ADDRESS] [--title TEXT] [--dir DIR] -- COMMAND [ARG ...]
+  scripts/run-notify [--detach [--show]] [--to ADDRESS] [--title TEXT] [--dir DIR] -- COMMAND [ARG ...]
 
 Writes stdout.txt, stderr.txt and completion.json (last, atomically) to a private run
 directory (runner.log holds the wrapper's own errors when detached), then sends one Orca handoff (which wakes the recipient) unless --no-notify.
@@ -10,6 +10,11 @@ The default recipient is the caller's own Orca terminal ($ORCA_TERMINAL_HANDLE) 
 Orca chat tab, which has no terminal handle, its own session (orca_session_id:$ORCA_AGENT_SESSION_ID),
 so a Claude or Codex lead that launched the run is woken when it ends. Exit status is the
 child's, independent of delivery.
+
+--show (with --detach) makes the run visible in Orca: it adds a task with the title to the
+caller's orchestration Run, opens a terminal tab with that title that follows the run's
+progress, and marks the task completed or failed when the run ends. A failure to show
+anything is recorded in show.json and never stops the run.
 """
 import argparse
 from datetime import datetime, timezone
@@ -18,6 +23,7 @@ import math
 import os
 from pathlib import Path
 import secrets
+import shlex
 import signal
 import subprocess
 import sys
@@ -96,6 +102,134 @@ def notify(to, title, mark, run_dir):
     return {'sent': out.returncode == 0, 'exit_code': out.returncode, 'receipt': out.stdout.strip()[:300]}
 
 
+def orca(*args, timeout=30):
+    """Run one orca CLI call with --json. Returns (result, error)."""
+    try:
+        out = subprocess.run(['orca', *args, '--json'], capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return None, str(exc)
+    try:
+        data = json.loads(out.stdout)
+    except ValueError:
+        data = None
+    if out.returncode != 0 or not isinstance(data, dict) or not data.get('ok'):
+        return None, ((out.stderr or out.stdout).strip() or f'exit {out.returncode}')[:300]
+    return data.get('result') or {}, None
+
+
+def show(run_dir, title, command):
+    """Best effort: an Orca task in the caller's Run, dispatched to a tab that follows the run."""
+    info = {'task': None, 'run': None, 'terminal': None, 'errors': []}
+    current, err = orca('orchestration', 'run-current')
+    if current and current.get('runId'):
+        info['run'] = current['runId']
+        created, err = orca('orchestration', 'task-create', '--run', info['run'], '--task-title', title,
+                            '--display-name', title,
+                            '--spec', f'単発実行（run-notify）: {shlex.join(command)[:400]}\n記録: {run_dir}')
+        if created and created.get('taskId'):
+            info['task'] = created['taskId']
+        else:
+            info['errors'].append(f'task-create: {err}')
+    else:
+        info['errors'].append(f'run-current: {err}')
+    worktree = os.environ.get('ORCA_WORKTREE_ID')
+    selector = f'id:{worktree}' if worktree else f'path:{os.getcwd()}'
+    viewer = shlex.join([sys.executable, os.path.abspath(__file__), '--view', str(run_dir), '--', command[0]])
+    term, err = orca('terminal', 'create', '--worktree', selector, '--title', title, '--command', viewer)
+    handle = ((term or {}).get('terminal') or {}).get('handle')
+    if handle:
+        info['terminal'] = handle
+        if info['task']:
+            _, err = orca('orchestration', 'dispatch', '--task', info['task'], '--to', handle, '--run', info['run'])
+            if err:
+                info['errors'].append(f'dispatch: {err}')
+    else:
+        info['errors'].append(f'terminal create: {err}')
+    write_atomic(run_dir / 'show.json', info)
+    return info
+
+
+def close_task(run_dir, mark, record):
+    """Mark the run's Orca task done. Status never wakes anyone; the handoff does."""
+    try:
+        info = json.loads((run_dir / 'show.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    if not info.get('task'):
+        return None
+    status = 'completed' if record['ok'] else 'failed'
+    detail = record.get('abnormal') or record.get('signal') or f"終了値 {record.get('exit_code')}"
+    _, err = orca('orchestration', 'task-update', '--id', info['task'], '--run', info['run'],
+                  '--status', status, '--result', f'{mark}（{detail}）。記録: {run_dir}/completion.json')
+    return {'status': status, 'error': err}
+
+
+def summarize(line):
+    """One readable progress line from a CLI's machine output, or None to skip."""
+    try:
+        e = json.loads(line)
+    except ValueError:
+        return line.rstrip()[:200] or None
+    if not isinstance(e, dict):
+        return None
+    kind, item = e.get('type'), e.get('item') or {}
+    if kind == 'item.started' and item.get('type') == 'command_execution':
+        return '$ ' + str(item.get('command', ''))[:160]
+    if kind == 'item.completed' and item.get('type') in ('agent_message', 'reasoning'):
+        return ('💬 ' if item['type'] == 'agent_message' else '… ') + ' '.join(str(item.get('text', '')).split())[:300]
+    if kind in ('turn.completed', 'turn.failed', 'error'):
+        return f'[{kind}]'
+    if kind == 'assistant':
+        parts = (e.get('message') or {}).get('content') or []
+        out = []
+        for part in parts:
+            if part.get('type') == 'tool_use':
+                out.append('$ ' + part.get('name', '') + ' ' + json.dumps(part.get('input', {}), ensure_ascii=False)[:140])
+            elif part.get('type') == 'text':
+                out.append('💬 ' + ' '.join(part.get('text', '').split())[:300])
+        return '\n'.join(out) or None
+    if kind == 'result':
+        return f"[result: {e.get('subtype')}]"
+    return None
+
+
+def view(run_dir):
+    """Follow a run in an Orca tab until completion.json appears."""
+    print(f'実行中: {run_dir}', flush=True)
+    offsets = {'stdout.txt': 0, 'stderr.txt': 0}
+    start = time.monotonic()
+    last_beat = start
+    done = run_dir / 'completion.json'
+    while True:
+        finished = done.exists()
+        for name in offsets:
+            path = run_dir / name
+            try:
+                with open(path, 'rb') as f:
+                    f.seek(offsets[name])
+                    chunk = f.read()
+            except OSError:
+                continue
+            end = chunk.rfind(b'\n') + 1 if not finished else len(chunk)
+            offsets[name] += end
+            for raw in chunk[:end].decode('utf-8', 'replace').splitlines():
+                text = summarize(raw) if name == 'stdout.txt' else ('! ' + raw.rstrip()[:200] if raw.strip() else None)
+                if text:
+                    print(text, flush=True)
+        if finished:
+            break
+        if time.monotonic() - last_beat >= 60:
+            last_beat = time.monotonic()
+            print(f'… 経過 {int(last_beat - start) // 60} 分', flush=True)
+        time.sleep(1)
+    try:
+        rec = json.loads(done.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        rec = {}
+    mark = '完了' if rec.get('ok') else ('異常終了' if rec.get('abnormal') or rec.get('signal') else '失敗')
+    print(f"\n{mark}: 終了値 {rec.get('exit_code')}（{int(time.monotonic() - start)} 秒）。記録: {done}", flush=True)
+
+
 def finish(args, title, run_dir, record):
     record['ended_at'] = datetime.now(timezone.utc).isoformat()
     done = run_dir / 'completion.json'
@@ -106,6 +240,10 @@ def finish(args, title, run_dir, record):
         if 'abnormal' in record or 'signal' in record:
             mark = '異常終了'
         record['notify'] = notify(args.to, title, mark, run_dir)
+        write_atomic(done, record)
+    if (run_dir / 'show.json').exists():
+        mark = '完了' if record['ok'] else ('異常終了' if 'abnormal' in record or 'signal' in record else '失敗')
+        record['orca_task'] = close_task(run_dir, mark, record)
         write_atomic(done, record)
 
 
@@ -205,7 +343,9 @@ def main():
     split = argv.index('--')
     parser = argparse.ArgumentParser(usage=__doc__)
     parser.add_argument('--detach', action='store_true', help='return at once; keep running after the caller ends its turn')
+    parser.add_argument('--show', action='store_true', help='with --detach: show the run as an Orca task and tab')
     parser.add_argument('--monitor', type=int, help=argparse.SUPPRESS)
+    parser.add_argument('--view', type=Path, help=argparse.SUPPRESS)
     parser.add_argument('--to', default=default_recipient(),
                         help='Orca recipient (default: this terminal or chat session). run:<id> and dispatch:<id> also work')
     parser.add_argument('--no-notify', action='store_true')
@@ -215,6 +355,11 @@ def main():
     command = argv[split + 1:]
     if not command:
         sys.exit('STOP: give a command after --')
+    if args.view:
+        view(args.view)
+        return 0
+    if args.show and not args.detach:
+        parser.error('--show needs --detach')
     run_id = args.dir.name if args.dir and os.environ.get('RUN_NOTIFY_CHILD') else None
     run_id = run_id or datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + secrets.token_hex(3)
     run_dir = args.dir or Path(tempfile.gettempdir()) / 'agent-runs' / run_id
@@ -228,12 +373,16 @@ def main():
     if args.detach:
         child = [sys.executable, os.path.abspath(__file__), '--dir', str(run_dir), '--title', title]
         child += ['--no-notify'] if args.no_notify else (['--to', args.to] if args.to else [])
+        shown = show(run_dir, title, command) if args.show else None  # before the run can end
         with open(run_dir / 'runner.log', 'w', encoding='utf-8') as log:
             options = dict(start_new_session=True, env={**os.environ, 'RUN_NOTIFY_CHILD': run_dir.as_posix()},
                            stdin=subprocess.DEVNULL, stdout=log, stderr=log)
             wrapper = subprocess.Popen(child + ['--'] + command, **options)
             subprocess.Popen(child + ['--monitor', str(wrapper.pid), '--', command[0]], **options)
-        print(json.dumps({'run_id': run_id, 'run_dir': str(run_dir), 'detached': True}, ensure_ascii=False))
+        result = {'run_id': run_id, 'run_dir': str(run_dir), 'detached': True}
+        if shown is not None:
+            result['orca'] = shown
+        print(json.dumps(result, ensure_ascii=False))
         return 0
 
     record = {'run_id': run_id, 'harness': harness_of(command), 'command': command[0],
