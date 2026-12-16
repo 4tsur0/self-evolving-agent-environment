@@ -2,7 +2,7 @@
 
 You have no context beyond these files. Read the specification and the approved intent it cites, and explore the repository as needed (read-only). Do not edit anything.
 
-Specification: <path to spec.html> (revision <sha256 prefix>)
+Specification: <path to spec.html> (revision <full sha256, verify before reading>)
 Intent: <path to intent>
 
 Judge whether an implementer who knows only these files could build the right thing:

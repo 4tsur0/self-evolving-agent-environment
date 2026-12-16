@@ -39,6 +39,21 @@
 <p class="lead">本文は <code>docs/10-DELIVERY-FLOW.md</code>。この図解は、その内容を目で追えるようにしたもの。
 <span class="tag t-user">利用者</span> <span class="tag t-opus">監督（Opus 5.5）</span> <span class="tag t-astra">実装（既定 Astra Max）</span> <span class="tag t-child">子エージェント</span></p>
 
+<h2>結論</h2>
+<p>利用者の判断が必要なときだけ Plannotator を開きます。承認の決まりは変えません。</p>
+<h2>確認画面を開く順序</h2>
+<ol>
+<li>利用者に見せる仕様の新規作成・変更、または指摘の見送りを確認するときは開く。</li>
+<li>取り消しにくい操作で対象や影響が指示を超えるときは開く。</li>
+<li>指示にない変更や異なる結果があるときは開く。</li>
+<li>結果を左右する選択を利用者に委ねるときは開く。</li>
+<li>完了報告に未達や想定外があるときは開く。</li>
+<li>指示どおりで、任された細部だけを選んだときは開かない。</li>
+<li>小さな修正や途中経過は開かない。</li>
+</ol>
+<p>最初に当てはまるものを選び、迷ったら開きます。取り消しにくい操作の承認はこの Mac だけで受けます。却下・閉じた画面・未回答はいずれも承認に含めません。</p>
+<p>報告は結論、前回見せた版からの変更点、全差分の順です。承認する仕様の正本と報告を分け、承認・コールドリード・実装の受け渡しで正本の SHA-256 を照合します。</p>
+
 <h2 id="flow">1. 全体の流れ</h2>
 <figure>
 <svg viewBox="0 0 880 330" role="img" aria-label="依頼から統合までの4段階と、2つの合意ループ、監督の確認ループ">
@@ -78,7 +93,7 @@
 <h2 id="agreement">2. 三者合意の条件</h2>
 <table>
 <tr><th>誰が</th><th>何を満たす</th><th>記録</th></tr>
-<tr><td><span class="tag t-user">利用者</span></td><td>その版の spec と、指摘への対応記録を承認</td><td><code>review-&lt;n&gt;.json</code></td></tr>
+<tr><td><span class="tag t-user">利用者</span></td><td>その版の spec と、指摘への対応記録を承認</td><td><code>reports/&lt;n&gt;.md</code></td></tr>
 <tr><td><span class="tag t-astra">コールドリード</span></td><td>その版に対して <code>blocking: none</code>（過去の判断は見せない）</td><td><code>coldread-&lt;n&gt;.md</code></td></tr>
 <tr><td><span class="tag t-opus">監督</span></td><td>未解決の問題がない</td><td><code>agreement.md</code></td></tr>
 </table>

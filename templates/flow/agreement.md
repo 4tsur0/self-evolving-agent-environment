@@ -17,7 +17,7 @@ Only cold reads are capped (3 rounds, then the user decides); the user's Plannot
 
 ## Agreement
 
-- Revision: 
-- User approval: <date, Plannotator result file>
-- Cold read: <date, file>, `blocking: none`
+- Revision (full SHA-256 for both handoffs):
+- User approval: <date, private reports/<n>.md, full SHA-256>
+- Cold read: <date, file, full SHA-256>, `blocking: none`
 - Supervisor: <date> no open issues

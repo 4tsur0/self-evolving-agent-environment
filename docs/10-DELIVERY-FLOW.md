@@ -37,20 +37,25 @@
 |---|---|
 | `spec.html` | 実装できる形の仕様（[ひな形](../templates/flow/spec.html)）。目的（依頼の原文を引用）、全体像の図、受入条件、制約、範囲、危険、未決事項。外部の読み込みもスクリプトもない1ファイルで、図はSVGで埋め込む。正本はこの1つで、Markdown版は作らない |
 | `agreement.md` | 各回の結果、指摘ごとの扱い（採用・見送りとその理由）、合意した版（[ひな形](../templates/flow/agreement.md)） |
-| `review-<n>.json` | 利用者の確認結果（Plannotator の出力） |
+| `reports/<n>.md` | 本人用の報告記録。結論、変更点、比較した両端、承認・却下・未回答、伏せ字にしたコメント |
+| `reports/<n>.html` | 利用者に見せる報告。結論と判断事項を1〜3文、前回からの変更点、全差分の順に置く |
+| `reports/snapshots/<n>.html` | その回に見せた仕様の正本と同じバイト列の写し |
 | `coldread-<n>.md` | n 回目のコールドリードの指摘 |
 | `supervision.md` | 実装中の記録。base のコミット、dispatch ID、作業場所、定期確認ごとの判断と理由 |
 
 ## ① 要件化と利用者確認
 
 1. 監督が依頼を要件にまとめ、`spec.html` を書く。必須の制約と、提案にすぎない方法を分ける。分からない点は、推測で埋めずに未決事項として書く。図は、確かめやすくなる所に入れる（全体像、画面の配置、データの流れ、状態の移り変わり、やり取りの順序）。1つの問いに1つの図を基本にし、変える部分と変えない部分を区別する。
-2. Plannotator で利用者に見せる。2 回目以降は `agreement.md` も一緒に開き、指摘をどう扱ったかを利用者が確かめられるようにする。
+2. [review-html](../skills/review-html/SKILL.md) で表示を準備する。仕様の正本は `spec.html` だけ。結論から始め、利用者の言葉と既存用語で書く。秘密情報や個人情報があれば本体を直してから見せる。報告や前回との差分は正本に入れない。[run-diff-report](../skills/run-diff-report/SKILL.md) の例に沿って本人だけが読める一時ファイルに入力を用意する。以下で `slug` は作業名、`request` はその入力ファイル。
+   ```sh
+   "$ENV/scripts/run-notify" --detach --title 仕様の確認 -- \
+     python3 -I "$ENV/scripts/review_html" show "$slug" --input "$request"
    ```
-   plannotator annotate specs/<slug>/spec.html specs/<slug>/agreement.md --gate --json --require-approval \
-     --result-file specs/<slug>/review-<n>.json
-   ```
-   Orca の端末やチャット型タブでは、`$ENV/scripts/run-notify --detach --title 仕様の確認 -- plannotator annotate …` で起動して手番を終える。承認されれば `ok: true`、コメント付きで返されれば `ok: false` の通知で監督が再開する（`--require-approval` は承認以外で終了値 1 を返す）。判定は通知ではなく結果の JSON で行う。Claude Code の通常のセッションでは、Bash のバックグラウンド実行の完了通知を使ってもよい。
-   既定で LAN に公開する（2026-12-15 に利用者が決定）。`~/.zshenv` で `PLANNOTATOR_REMOTE=1` と `PLANNOTATOR_PORT=19432-19441` を設定している。画面は `http://<MacのIP>:19432/` で開く（表示される URL は localhost のままなので、IP に読み替える）。待ち受けは 0.0.0.0 でログインもないため、同じネットワークの誰でも閲覧と承認ができる。画面は承認かコメントで閉じる。外に出したくない回は `PLANNOTATOR_REMOTE=0` を付け、tailnet にだけ https で出したいときは `--tailscale` を付ける（Tailscale が起動している必要がある）。
+   Orca では起動して手番を終え、通知を受けたら実行記録の `stdout.txt` にある JSON を読む。通常の端末では `python3 -I` 以降を直接実行できる。検査を通した報告・正本・対応記録（`agreement.md` があれば文字として表示）を一緒に開く。2回目以降は対応記録も用意する。仕様の初回は「初回」と全文、それ以降は直前に見せた仕様との差分を表示する。直前が却下・未回答でも同じ。最後の承認版が直前と異なれば、その版からの変更点も別に示す。同じなら「変更なし」。報告同士は比較しない。
+
+   プロジェクトの `.gitignore` に `/specs/*/reports/` を入れる。記録はフォルダ700、ファイル600。書く前に除外と権限を確認できなければ止める。確認には `annotate` だけを使い、未加工の差分を開かない。通常は LAN の既定を引き継ぐ。外部に見せない回は `PLANNOTATOR_REMOTE=0` を付ける。取り消しにくい操作（入力に `irreversible` を含める）と伏せ字が必要な回は他の条件より優先して 127.0.0.1 だけで開く。LAN の画面では同じネットワークの誰でも承認できるため、取り消しにくい操作の承認を受けない。
+
+   通知や終了値だけで判断しない。仕様の `status` が「承認」なら `revision` の SHA-256 全64桁を `approved_sha256` として控える。却下・閉じた・未回答なら進めない。コメントがあれば報告記録を読んで対応する。
    外部への送信は既定ですべて止めている（2026-12-16 に利用者が決定）。`~/.zshenv` と `~/.plannotator/config.json` の両方で、共有リンクと短縮リンクのアップロード（`PLANNOTATOR_SHARE=disabled`。共有先と短縮リンクの送り先も閉じたローカルのポートに向けて二重に止める）、Ask AI などの AI 機能（`PLANNOTATOR_AI=disabled`）、Jina による URL 変換、更新確認と自動更新、git の remote 確認、パッケージ照会、匿名 ping と利用統計（`NO_ANON_PING`、`DO_NOT_TRACK`）を止めている。共有がどうしても必要になったら、公式の共有ポータルと暗号化ペーストを自分で立てられる（非推奨の機能。認証はなく、HTTPS と接続制限は自前で用意する）。
 3. コメントを反映して出し直し、承認されるまで繰り返す。利用者による確認（Plannotator）の回数に上限は設けない（2026-12-15 に利用者が決定）。
 
@@ -58,10 +63,11 @@
 
 1. 承認された版を、文脈を持たない新しいセッション（既定は Astra Max）に読ませる（[依頼文のひな形](../templates/flow/coldread.md)）。渡すのは仕様と意図だけで、リポジトリは読み取り専用で探索させる。過去の指摘や監督の判断は渡さず、毎回独立に評価させる。
    ```
+   python3 -I "$ENV/scripts/review_html" verify "$slug" cold-read "$approved_sha256" && \
    $ENV/scripts/run-notify --detach --title コールドリード -- codex exec --ephemeral -p review -m gpt-6.3-astra \
      -c 'model_reasoning_effort="<選んだEffort。既定 max>"' --json -o <一時フォルダ>/coldread.md "<ひな形を埋めた依頼文>"
    ```
-   結果を `coldread-<n>.md` として保存する。
+   照合の失敗時は止める。成功時は渡した SHA-256 全64桁を `cold_read_sha256` として控える。結果を `coldread-<n>.md` として保存する。
 2. 監督が指摘を前回までの記録と照らし合わせ、指摘ごとに採用（spec を直す）か見送り（理由を書く）かを決めて、`agreement.md` に記録する。
 3. 毎回、①の 2 の方法で利用者に確認してもらう。spec を変えていない回でも、見送りの判断を利用者が確かめる。
 4. 次の 3 つが同じ版（`spec.html` の sha256）にそろったら合意とし、実装に進む。
@@ -76,8 +82,9 @@
 
 ## ③ 実装と監督
 
-**依頼**　合意した `spec.html` のパスと sha256、[作業の取り決め](../templates/flow/worker-protocol.md) を書いた依頼文を作り、Orca worker（既定は Astra Max）に渡す。合意した `spec.html` そのものは書き換えない。
+**依頼**　合意した `spec.html` のパスと sha256、[作業の取り決め](../templates/flow/worker-protocol.md) を書いた依頼文を作り、Orca worker（既定は Astra Max）に渡す。合意した `spec.html` そのものは書き換えない。コールドリードに渡した値で正本・写し・直近の承認を突き合わせる。異なれば実装を始めない。
 ```
+python3 -I "$ENV/scripts/review_html" verify "$slug" implementation "$cold_read_sha256" && \
 orca orchestration worker-start --environment local --repo path:<プロジェクト> --worktree new-top-level --base-branch main \
   --agent codex --model <選んだモデル。既定 gpt-6.3-astra> --effort <選んだEffort。既定 max> --task-title "<日本語の作業名>" --spec-file <spec＋取り決め> --timeout-ms <余裕のある上限>
 ```
@@ -140,6 +147,8 @@ python3 $ENV/scripts/supervise/checkpoint.py --worktree <workerのworktree> --ba
 - タイマーは、この worker の作業中だけ仕掛ける。完了したら仕掛けない。
 
 ## ④ 受入と統合
+
+完了時も冒頭の条件で判定する。指示どおりなら会話で簡潔に報告する。確認が必要なら実装の報告も①と同じコマンドで開く。実装の初回は合意した仕様のコミット、仕様がなければ開始時に控えたコミットを比較元にする。以後は前回見せた実装のコミットから、今回の HEAD までの一覧と全差分を載せる。作業中の未コミット分は含まれない。長い実装報告だけが Gemini の対象。終了値3は書き手のエージェントが [JSON で確認して再開する](../skills/gemini-rewrite-ja/SKILL.md) 合図で、利用者への承認依頼ではない。契約を確かめられない場合は送らず未実施と記す。
 
 1. 完了報告が届いたら、報告時点の HEAD を固定して検査する。
    - [09-SUPERVISION](09-SUPERVISION.md) の検査（tripwires、claims、fail_first、未公開の確認）

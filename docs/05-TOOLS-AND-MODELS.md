@@ -46,6 +46,97 @@ skills install --frozen-lockfile
 
 同一projectの `.agents/skills` をCodexとAntigravityが共有する場合がある。片方だけで比較したいときは別の検証用checkoutで行い、共有フォルダを不用意に書き換えない。
 
+<a id="review-install"></a>
+### 確認用 HTML の自作スキル4件を常設する
+
+統合前は [一時プロジェクトでの確認](../tests/review_html/README.md) に限る。統合後は監督が次の手順で導入する。公開資料は `skills/vendor/` に留め、CLI のスキルとして登録しない。Antigravity の設定は変えない。
+
+**リンクにする理由**　Skills CLI 1.9.1 は `skills add <ローカルの場所> --list` で4件を認識する。通常の `add` で選べる Symlink はエージェントから共通の写しに向く。ローカルの main と、隣にある検査コード・参照資料を一緒に更新するには、両方の常設先から main の各フォルダへ直接リンクする。確認箇所は同版の `dist/_chunks/remove.mjs` の 2974〜2999 行と 7199〜7219 行。既存のロックファイルには触らない。
+
+**退避と導入**　対象は下記8リンクと共通指示2ファイル。既存の指示は残し、確認用の区間だけを差し替える。最初に `skills list -g --json` で既存の同名スキルや管理元を確認する。未確認の変更があれば作業を止める。次の処理が表示する退避先を記録しておく。
+
+```sh
+(
+  set -eu
+  umask 077
+  ENV="$HOME/AI/self-evolving-agent-environment"
+  test "$(git -C "$ENV" branch --show-current)" = main
+  test -z "$(git -C "$ENV" status --porcelain -- skills scripts/review_html config/global/instructions.md)"
+  backup=$(mktemp -d "$HOME/review-html-backup.XXXXXXXX")
+  printf '%s\n' "$backup"
+  sed -n '/^<!-- review-html:start -->$/,/^<!-- review-html:end -->$/p' \
+    "$ENV/config/global/instructions.md" > "$backup/block"
+  grep -q '^<!-- review-html:end -->$' "$backup/block"
+  for name in review-html run-diff-report gemini-rewrite-ja gemini-intent-check; do
+    test -f "$ENV/skills/$name/SKILL.md"
+  done
+  for target in .claude/CLAUDE.md .codex/AGENTS.md \
+    .claude/skills/review-html .claude/skills/run-diff-report \
+    .claude/skills/gemini-rewrite-ja .claude/skills/gemini-intent-check \
+    .agents/skills/review-html .agents/skills/run-diff-report \
+    .agents/skills/gemini-rewrite-ja .agents/skills/gemini-intent-check; do
+    dest="$HOME/$target"
+    saved="$backup/old/$target"
+    mkdir -p "$(dirname "$dest")" "$(dirname "$saved")"
+    case "$target" in
+      *.md)
+        if test -e "$dest" || test -L "$dest"; then
+          test -f "$dest"
+          sed '/^<!-- review-html:start -->$/,/^<!-- review-html:end -->$/d' "$dest" > "$backup/next"
+        else
+          : > "$backup/next"
+        fi
+        printf '\n' >> "$backup/next"
+        cat "$backup/block" >> "$backup/next" ;;
+    esac
+    if test -e "$dest" || test -L "$dest"; then
+      mv "$dest" "$saved"
+    else
+      touch "$saved.absent"
+    fi
+    case "$target" in
+      *.md) mv "$backup/next" "$dest" ;;
+      *) ln -s "$ENV/skills/$(basename "$dest")" "$dest" ;;
+    esac
+  done
+)
+```
+
+**確認**　同じ checkout で `git rev-parse HEAD` と `shasum -a 256 skills/*/SKILL.md` を控える。8件のリンクの実体がすべてその main 配下か、両方の共通指示に確認用の区間が1回だけあるかを確認する。`skills list -g --json` と新規セッションの [両 CLI での確認](../tests/review_html/README.md) を再実行する。スキル名なしの依頼で、実際に読まれた場所と版を照合する。ロックファイルや一方の一覧だけで合格としない。導入または確認が一つでも失敗したら、下の処理で戻して報告する。
+
+**元に戻す**　`backup` に上で表示した退避先を指定する。退避した対象だけを戻す。導入後のファイルも退避先の `installed/` に残る。
+
+```sh
+(
+  set -eu
+  umask 077
+  test -f "$backup/block"
+  for target in .claude/CLAUDE.md .codex/AGENTS.md \
+    .claude/skills/review-html .claude/skills/run-diff-report \
+    .claude/skills/gemini-rewrite-ja .claude/skills/gemini-intent-check \
+    .agents/skills/review-html .agents/skills/run-diff-report \
+    .agents/skills/gemini-rewrite-ja .agents/skills/gemini-intent-check; do
+    dest="$HOME/$target"
+    saved="$backup/old/$target"
+    if test -e "$saved" || test -L "$saved" || test -f "$saved.absent"; then
+      new="$backup/installed/$target"
+      mkdir -p "$(dirname "$new")"
+      if test -e "$dest" || test -L "$dest"; then
+        test ! -e "$new" && test ! -L "$new" || exit 1
+        mv "$dest" "$new"
+      fi
+      if test -f "$saved.absent"; then
+        mv "$saved.absent" "$new.absent"
+      else
+        mv "$saved" "$dest"
+      fi
+    fi
+  done
+)
+```
+
+退避前の一覧・共通指示と照合する。空の親フォルダが新しく作られた場合は、ほかの設定がないことを確認してから必要に応じて戻す。
+
 <a id="gemini-confirmation"></a>
 ### 長い報告を Gemini で確認する場合の契約記録
 
