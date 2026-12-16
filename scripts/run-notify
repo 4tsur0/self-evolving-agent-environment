@@ -121,6 +121,10 @@ def show(run_dir, title, command):
     """Best effort: an Orca task in the caller's Run, dispatched to a tab that follows the run."""
     info = {'task': None, 'run': None, 'terminal': None, 'errors': []}
     current, err = orca('orchestration', 'run-current')
+    if not (current and current.get('runId')):
+        # A chat tab or a terminal with no Run yet: bind one so the task has a home.
+        current, err2 = orca('orchestration', 'run-create', '--objective', '単発実行の表示（run-notify --show）')
+        err = err2 and f'{err}; run-create: {err2}'
     if current and current.get('runId'):
         info['run'] = current['runId']
         created, err = orca('orchestration', 'task-create', '--run', info['run'], '--task-title', title,
@@ -228,6 +232,20 @@ def view(run_dir):
         rec = {}
     mark = '完了' if rec.get('ok') else ('異常終了' if rec.get('abnormal') or rec.get('signal') else '失敗')
     print(f"\n{mark}: 終了値 {rec.get('exit_code')}（{int(time.monotonic() - start)} 秒）。記録: {done}", flush=True)
+    # Close this tab after a short pause; the task keeps the result. Only our own tab.
+    try:
+        linger = float(os.environ.get('RUN_NOTIFY_VIEW_LINGER', '60'))
+    except ValueError:
+        linger = 60
+    try:
+        mine = json.loads((run_dir / 'show.json').read_text(encoding='utf-8')).get('terminal')
+    except (OSError, ValueError):
+        mine = None
+    handle = os.environ.get('ORCA_TERMINAL_HANDLE')
+    if mine and handle == mine and linger >= 0:
+        print(f'{int(linger)} 秒後にこのタブを閉じます（結果は Orca のタスクに残ります）。', flush=True)
+        time.sleep(linger)
+        orca('terminal', 'close', '--terminal', handle)
 
 
 def finish(args, title, run_dir, record):

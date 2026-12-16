@@ -167,7 +167,10 @@ fail = os.environ.get('FAKE_FAIL', '')
 key = ' '.join(a[:2])
 if fail and fail in key:
     print(json.dumps({'ok': False, 'error': {'code': 'x'}})); sys.exit(1)
+if key == 'orchestration run-current' and os.environ.get('FAKE_NO_RUN'):
+    print(json.dumps({'ok': False, 'error': {'code': 'no_run'}})); sys.exit(1)
 res = {'orchestration run-current': {'runId': 'run_t'},
+       'orchestration run-create': {'runId': 'run_new'},
        'orchestration task-create': {'taskId': 'task_t', 'status': 'ready'},
        'terminal create': {'terminal': {'handle': 'term_view'}}}.get(key, {})
 print(json.dumps({'ok': True, 'result': res}))
@@ -235,6 +238,35 @@ print(json.dumps({'ok': True, 'result': res}))
             self.assertIn('$ ls specs', p.stdout)
             self.assertIn('💬 - id: C1 severity: note', p.stdout)
             self.assertIn('完了: 終了値 0', p.stdout)
+
+    def test_show_binds_a_run_when_none_is_bound(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = self.show_env(root)
+            env.pop('ORCA_TERMINAL_HANDLE')
+            env.update(ORCA_AGENT_SESSION_ID='chat-session', FAKE_NO_RUN='1')
+            d = root / 'run'
+            p = run('--detach', '--show', '--dir', str(d), '--', 'true', env=env)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual(json.loads(p.stdout)['orca']['run'], 'run_new')
+            self.wait_for(d / 'completion.json', lambda t: 'orca_task' in json.loads(t))
+            kinds = [' '.join(c[:2]) for c in self.calls(root)]
+            self.assertEqual(kinds[:3], ['orchestration run-current', 'orchestration run-create',
+                                         'orchestration task-create'])
+
+    def test_view_closes_only_its_own_tab(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = self.show_env(root)
+            env['RUN_NOTIFY_VIEW_LINGER'] = '0'
+            d = root / 'run'
+            d.mkdir()
+            (d / 'completion.json').write_text(json.dumps({'ok': True, 'exit_code': 0}))
+            (d / 'show.json').write_text(json.dumps({'terminal': 'term_view'}))
+            run('--view', str(d), '--', 'codex', env={**env, 'ORCA_TERMINAL_HANDLE': 'other'})
+            self.assertEqual(self.calls(root), [])
+            run('--view', str(d), '--', 'codex', env={**env, 'ORCA_TERMINAL_HANDLE': 'term_view'})
+            self.assertEqual(self.calls(root), [['terminal', 'close', '--terminal', 'term_view', '--json']])
 
     def test_show_requires_detach(self):
         p = run('--show', '--', 'true')
