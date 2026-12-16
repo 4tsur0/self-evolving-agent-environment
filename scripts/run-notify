@@ -14,12 +14,15 @@ child's, independent of delivery.
 import argparse
 from datetime import datetime, timezone
 import json
+import math
 import os
 from pathlib import Path
 import secrets
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 
 def harness_of(argv):
@@ -80,10 +83,9 @@ def default_recipient():
     return None
 
 
-def notify(to, title, ok, run_dir):
+def notify(to, title, mark, run_dir):
     if not to:
         return {'sent': False, 'reason': 'not in an Orca terminal or chat, and no --to'}
-    mark = '完了' if ok else ('失敗' if ok is False else '終了')
     cmd = ['orca', 'orchestration', 'send', '--to', to, '--type', 'handoff',
            '--subject', f'単発実行の{mark}: {title}',
            '--body', f'完了記録を確認してください: {run_dir}/completion.json', '--json']
@@ -94,6 +96,108 @@ def notify(to, title, ok, run_dir):
     return {'sent': out.returncode == 0, 'exit_code': out.returncode, 'receipt': out.stdout.strip()[:300]}
 
 
+def finish(args, title, run_dir, record):
+    record['ended_at'] = datetime.now(timezone.utc).isoformat()
+    done = run_dir / 'completion.json'
+    write_atomic(done, record)
+    (run_dir / 'running.json').unlink(missing_ok=True)
+    if not args.no_notify:
+        mark = '完了' if record['ok'] else '失敗'
+        if 'abnormal' in record or 'signal' in record:
+            mark = '異常終了'
+        record['notify'] = notify(args.to, title, mark, run_dir)
+        write_atomic(done, record)
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def monitor(args, title, run_dir, record):
+    try:
+        interval = float(os.environ.get('RUN_NOTIFY_MONITOR_INTERVAL', '30'))
+    except ValueError:
+        interval = 30
+    if not math.isfinite(interval) or interval <= 0:
+        interval = 30
+    done = run_dir / 'completion.json'
+    while alive(args.monitor):
+        if done.exists() or not run_dir.exists():
+            return
+        time.sleep(interval)
+    # Only the wrapper can publish while alive. Recheck after its last possible write.
+    if done.exists() or not run_dir.exists():
+        return
+    running = run_dir / 'running.json'
+    if running.exists():
+        record = json.loads(running.read_text(encoding='utf-8'))
+        if record['wrapper_pid'] != args.monitor:
+            return  # The caller has reused --dir for a new run.
+    if record.get('command_pid'):
+        record['command_alive'] = alive(record['command_pid'])
+    record.update(exit_code=None, ok=False, abnormal='wrapper exited without completion (killed?)',
+                  launch_error=None, harness_status=None)
+    finish(args, title, run_dir, record)
+
+
+def run_command(command, run_dir, record):
+    class Interrupted(Exception):
+        pass
+
+    received = None
+    waiting = False
+
+    def on_signal(signum, frame):
+        nonlocal received
+        if received is None:
+            received = signum
+            # Never unwind Popen or an atomic write before we have the command PID.
+            if waiting:
+                raise Interrupted
+
+    for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        signal.signal(sig, on_signal)
+    running = run_dir / 'running.json'
+    write_atomic(running, record)
+    try:
+        with open(record['stdout'], 'w', encoding='utf-8') as out, open(record['stderr'], 'w', encoding='utf-8') as err:
+            proc = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=out, stderr=err)
+    except OSError as exc:
+        record.update(exit_code=127, launch_error=str(exc))
+    else:
+        record['command_pid'] = proc.pid
+        write_atomic(running, record)
+        try:
+            waiting = True
+            if received is None:
+                proc.wait()
+        except Interrupted:
+            pass
+        finally:
+            waiting = False
+        if received is not None:
+            proc.send_signal(received)
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+        record.update(exit_code=proc.returncode, launch_error=None)
+    if received is not None:
+        record['signal'] = signal.Signals(received).name
+    status = None
+    if not record['launch_error'] and received is None:
+        status = read_status(record['harness'], Path(record['stdout']).read_text(encoding='utf-8', errors='replace'))
+    record['harness_status'] = status
+    record['ok'] = received is None and record['exit_code'] == 0 and (status is None or status['ok'])
+
+
 def main():
     argv = sys.argv[1:]
     if '--' not in argv:
@@ -101,6 +205,7 @@ def main():
     split = argv.index('--')
     parser = argparse.ArgumentParser(usage=__doc__)
     parser.add_argument('--detach', action='store_true', help='return at once; keep running after the caller ends its turn')
+    parser.add_argument('--monitor', type=int, help=argparse.SUPPRESS)
     parser.add_argument('--to', default=default_recipient(),
                         help='Orca recipient (default: this terminal or chat session). run:<id> and dispatch:<id> also work')
     parser.add_argument('--no-notify', action='store_true')
@@ -114,42 +219,35 @@ def main():
     run_id = run_id or datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + secrets.token_hex(3)
     run_dir = args.dir or Path(tempfile.gettempdir()) / 'agent-runs' / run_id
     detached_child = os.environ.get('RUN_NOTIFY_CHILD') == run_dir.as_posix()
-    run_dir.mkdir(parents=True, mode=0o700, exist_ok=detached_child)
+    if args.monitor is not None and (not detached_child or args.detach or args.monitor <= 0):
+        parser.error('--monitor is internal to --detach')
+    if not args.monitor:
+        run_dir.mkdir(parents=True, mode=0o700, exist_ok=detached_child)
     title = args.title or f'{harness_of(command)} {run_id}'
 
     if args.detach:
         child = [sys.executable, os.path.abspath(__file__), '--dir', str(run_dir), '--title', title]
         child += ['--no-notify'] if args.no_notify else (['--to', args.to] if args.to else [])
         with open(run_dir / 'runner.log', 'w', encoding='utf-8') as log:
-            subprocess.Popen(child + ['--'] + command, start_new_session=True,
-                             env={**os.environ, 'RUN_NOTIFY_CHILD': run_dir.as_posix()},
-                             stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+            options = dict(start_new_session=True, env={**os.environ, 'RUN_NOTIFY_CHILD': run_dir.as_posix()},
+                           stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+            wrapper = subprocess.Popen(child + ['--'] + command, **options)
+            subprocess.Popen(child + ['--monitor', str(wrapper.pid), '--', command[0]], **options)
         print(json.dumps({'run_id': run_id, 'run_dir': str(run_dir), 'detached': True}, ensure_ascii=False))
         return 0
 
-    harness = harness_of(command)
-    started = datetime.now(timezone.utc).isoformat()
-    record = {'run_id': run_id, 'harness': harness, 'command': command[0], 'started_at': started}
-    write_atomic(run_dir / 'running.json', record)
-    out_path, err_path = run_dir / 'stdout.txt', run_dir / 'stderr.txt'
-    try:
-        with open(out_path, 'w', encoding='utf-8') as out, open(err_path, 'w', encoding='utf-8') as err:
-            proc = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=out, stderr=err)
-        code, launch_error = proc.returncode, None
-    except OSError as exc:
-        code, launch_error = 127, str(exc)
-    status = read_status(harness, out_path.read_text(encoding='utf-8', errors='replace')) if not launch_error else None
-    ok = (code == 0 and (status is None or status['ok'])) if not launch_error else False
-    record.update({'ended_at': datetime.now(timezone.utc).isoformat(), 'exit_code': code,
-                   'launch_error': launch_error, 'harness_status': status, 'ok': ok,
-                   'stdout': str(out_path), 'stderr': str(err_path)})
-    write_atomic(run_dir / 'completion.json', record)
-    (run_dir / 'running.json').unlink(missing_ok=True)
-    if not args.no_notify:
-        record['notify'] = notify(args.to, title, ok, run_dir)
-        write_atomic(run_dir / 'completion.json', record)
-    print(json.dumps({'run_id': run_id, 'run_dir': str(run_dir), 'exit_code': code, 'ok': ok}, ensure_ascii=False))
-    return code
+    record = {'run_id': run_id, 'harness': harness_of(command), 'command': command[0],
+              'started_at': datetime.now(timezone.utc).isoformat(),
+              'wrapper_pid': args.monitor or os.getpid(), 'command_pid': None,
+              'stdout': str(run_dir / 'stdout.txt'), 'stderr': str(run_dir / 'stderr.txt')}
+    if args.monitor:
+        monitor(args, title, run_dir, record)
+        return 0
+    run_command(command, run_dir, record)
+    finish(args, title, run_dir, record)
+    print(json.dumps({'run_id': run_id, 'run_dir': str(run_dir), 'exit_code': record['exit_code'],
+                      'ok': record['ok']}, ensure_ascii=False))
+    return record['exit_code']
 
 
 if __name__ == '__main__':

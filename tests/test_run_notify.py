@@ -82,6 +82,7 @@ class RunNotifyTest(unittest.TestCase):
         os.kill(wrapper, signal.SIGTERM)
         rec = self.completion_with_handoff(d, '異常終了')
         self.assertEqual(rec['signal'], 'SIGTERM')
+        self.assertEqual(rec['exit_code'], -signal.SIGTERM)
         self.assertFalse(rec['ok'])
         with self.assertRaises(ProcessLookupError):
             os.kill(command, 0)
