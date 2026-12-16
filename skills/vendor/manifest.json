@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "references": {
+    "plannotator-visual-explainer": {
+      "source": "https://github.com/backnotprop/plannotator",
+      "revision": "9386b50d4c9a959b3c1ac9e569c4aed8ee264676",
+      "source_path": "apps/skills/extra/plannotator-visual-explainer",
+      "license": "Apache-2.0",
+      "files": {
+        "LICENSE": {
+          "source_path": "LICENSE-APACHE",
+          "sha256": "b96752709405e4b4eefda5514d01941a25d78230bddd891523279fed63eed5e0"
+        },
+        "NOTICE": {
+          "source_path": null,
+          "sha256": "9844ca72c643f5eabea3cb8676a0fa029cb3b764a4520b0fe8b1d30ccac78cab"
+        },
+        "REFERENCE.md": {
+          "source_path": "apps/skills/extra/plannotator-visual-explainer/SKILL.md",
+          "sha256": "c15f7322a05c193d0173f9e857c1727f9f34d99e6bb395efbccbeb5ca879da86"
+        },
+        "references/design-system.md": {
+          "source_path": "apps/skills/extra/plannotator-visual-explainer/references/design-system.md",
+          "sha256": "8d421bb50bd910386f95a949fdc477213d13739c2b84ddbcab19107c9174e67d"
+        },
+        "references/diagram-shell.md": {
+          "source_path": "apps/skills/extra/plannotator-visual-explainer/references/diagram-shell.md",
+          "sha256": "8325c732e474c6d0324bc9cd4c7a2a0a52ecf70e436435fb743d9270e64006aa"
+        },
+        "references/svg-patterns.md": {
+          "source_path": "apps/skills/extra/plannotator-visual-explainer/references/svg-patterns.md",
+          "sha256": "e779be89561392c1b31a80e73f6d9e4dd0ccd74204613420d968a2b4581c71a6"
+        }
+      },
+      "excluded": {
+        "Mermaid を実行する上流テスト。確認済みの手元の写しには含まれていない。": {
+          "apps/skills/extra/plannotator-visual-explainer/SKILL.test.ts": "a80f7f9b31209e5fb698b58656b72de616865c9f00249b347954f1b58eabed16"
+        },
+        "CDN を使う差分表示と実行時の Mermaid 設定。": {
+          "apps/skills/extra/plannotator-visual-explainer/references/pr-components.md": "eaed33b7d3e0b681785142ca853eb46e987ff9613bc98d6d3c44953a5e81b5ac",
+          "apps/skills/extra/plannotator-visual-explainer/references/theme-override.md": "89ac9acfc6bbac599aaef9e5d2fbd8705cdb5692f7aeacb6d411faf6c742fef7"
+        }
+      }
+    },
+    "visual-explainer": {
+      "source": "https://github.com/nicobailon/visual-explainer",
+      "revision": "916b21212eac7ed002d00ef5dd12695099775521",
+      "source_path": "plugins/visual-explainer",
+      "license": "MIT",
+      "files": {
+        "LICENSE": {
+          "source_path": "LICENSE",
+          "sha256": "871b3c6c64e030c0647ca33543716bdae9511ae2d6a85d6f4ce63783bab52c8f"
+        },
+        "REFERENCE.md": {
+          "source_path": "plugins/visual-explainer/SKILL.md",
+          "sha256": "d579ef812e6306c43cc3a660aa2426936588fac2765a4ef652323b2e98e4ad28"
+        },
+        "references/diagrams.md": {
+          "source_path": "plugins/visual-explainer/references/diagrams.md",
+          "sha256": "ecd6c35e52e86169982ea72736ae624c347d340d97cbbf0797467946af5d8c3a"
+        },
+        "references/plans.md": {
+          "source_path": "plugins/visual-explainer/references/plans.md",
+          "sha256": "e2cbaf0c00ac07a34b7d8d40532ce98521541aa48e811884c611c6b83f1350ef"
+        },
+        "references/style-guide.md": {
+          "source_path": "plugins/visual-explainer/references/style-guide.md",
+          "sha256": "f61c31b82e89e668e61859d3c8e8016fe92a29e2aa02f1bfa507697b63769c81"
+        },
+        "templates/plan.html.txt": {
+          "source_path": "plugins/visual-explainer/templates/plan.html",
+          "sha256": "4a2c393885e81565d7b369081174384fabd91cb7743a4f526291a7fd5f1c8fb1"
+        }
+      },
+      "excluded": {
+        "プラグイン登録、実行コマンドと拡張機能。": {
+          "plugins/visual-explainer/.claude-plugin/plugin.json": "3ad8a36ae3483d6a44ab4781a0ef028e42c0b57bccb69ffd7f09cb7c42cad325",
+          "plugins/visual-explainer/commands/compare.md": "55f551f4e54bfcf925edfc08fb13f053eab54e2ade504b3f1a57d972c3c3f346",
+          "plugins/visual-explainer/commands/diff-review.md": "db6c92ea180ce3f96858bbb0a60fb983452526347ab5d4bb84a365910a53bb63",
+          "plugins/visual-explainer/commands/fact-check.md": "3e8d284e6fceb26a7a6ed56428b43cb8cf1fb6d185163625880be28268696536",
+          "plugins/visual-explainer/commands/generate-slides.md": "862c0565e0e7eea47db2b134d7a5153fe3ae1217020d08681a095956cebf9b51",
+          "plugins/visual-explainer/commands/generate-video.md": "2108455dd4432d6601626a94b0abed7c71d7b171580f170da6a6949f67d50612",
+          "plugins/visual-explainer/commands/generate-visual-plan.md": "fea28ee16e8dcf1490773d7f0b6ba61d3ed2f8051438a1dfaba5866729988756",
+          "plugins/visual-explainer/commands/generate-web-diagram.md": "b8a783bfe6fc114f1c655b14d0696032be49b8fa68428036aafd2a3d6041ba9d",
+          "plugins/visual-explainer/commands/plan-review.md": "1d895c1d3b114403e6c41ae791d8769ef6da8a9381a3017a1530f9f696c6a8a1",
+          "plugins/visual-explainer/commands/project-recap.md": "f75cc4d4d97f0c500752dce03a6d637637c5d6f61e71e35b950495f3c53a149e",
+          "plugins/visual-explainer/commands/state-machine.md": "64efcf17b0b378465324cfeec375fe0a4a500ddd650389ba9d18a5b5d965d6d8",
+          "plugins/visual-explainer/extension.ts": "0150f37621f0dd2b88fbdb78dd3293f067d57bfdc2d884d54bcbd009e55090de",
+          ".claude-plugin/marketplace.json": "5688a1b7b11704b0a5c198dc4689c5fb9269e55c67299bc04778877884e24b6e",
+          ".claude-plugin/plugin.json": "2a21b22e3a8b6c7b0589505c6f6b53fc77814e788424ea909259e01446d48495",
+          "install-pi.sh": "a2788bc9ea986f9a898fbc9fb737e7ffb616a1d0da16ef4743a4f6aa597fd37d",
+          "package.json": "b93051b1b9560a40f05eed0bc9be9553b1f2a34d5e4a8592212be3e6870776d6",
+          "plugin.json": "7a42af5d096b22572697d979bc91467c38d5f3f709517f96de9e0050b00bb649"
+        },
+        "描画、プレビュー、MCP、動画および書き出しに使うコードと付属資料。": {
+          "plugins/visual-explainer/kit/ask.css": "b98c2798e866afe4c930cf12727a2d7d2fab52f30e2a66402ae4cf9a966736e7",
+          "plugins/visual-explainer/kit/ask.js": "283aa36b2d6b63a3227606c88ac6ea459e914c214a88c75285e818706d49522c",
+          "plugins/visual-explainer/kit/ask.mjs": "47904e8ae2e66756c14b364c4e0294c751a224d590553f6bb7999c6a7889ea47",
+          "plugins/visual-explainer/kit/defs.svg": "1348383e88561087f7598e0fd9fa6bb5de3dc294bd28b5b1cb3039f811a44dfe",
+          "plugins/visual-explainer/kit/files.mjs": "7d8e9dfd28eac72b53f6e831641e6c1b6ddd26d156cd6ce9b2b6c5acc9e40115",
+          "plugins/visual-explainer/kit/flow.mjs": "91670d535c809025bfa24d1e44584d530a875b72303ebb3a21d426840a3ee2e8",
+          "plugins/visual-explainer/kit/html.mjs": "012030728351d06b96815c227f17413939e0f1a70eb7afb4d49d064467c12de7",
+          "plugins/visual-explainer/kit/kit.css": "94aef088169c7a54350a544dfb8485f72bdb32eb0269cd2ece3a905c5744d82d",
+          "plugins/visual-explainer/kit/kit.js": "629627844a6cdc3e2fe210050bacc544a994f01dbeb7819d836f650d1bea719c",
+          "plugins/visual-explainer/kit/look.mjs": "95ee2aa10cf719de944f27a17a09bbce2fa56d483fc45465f2fe8a1660d60e29",
+          "plugins/visual-explainer/kit/machine.mjs": "fe845ee649b581298d6687e9f1b30032e461421102ee25822a7f67af3daa4850",
+          "plugins/visual-explainer/kit/mermaid.css": "33aeb4ec8f535eca8f4d84c0caba9490b7bc666f1a5e65fa8e4f60474fb54543",
+          "plugins/visual-explainer/kit/render.mjs": "6149e66fda1ec08a3a29b3673291ab129203002de13c220a5ea4b7f390275ac4",
+          "plugins/visual-explainer/kit/reply.js": "b9cb733626cd2be0ac1105c887844f45441929e18fdd0bc1af6426f714a49ca5",
+          "plugins/visual-explainer/kit/tags.mjs": "2df396afe4288380d20a68d639bf64558203d5aaf8b0387e007b383c39832247",
+          "plugins/visual-explainer/kit/vendor/PELE-LICENSE": "311bccc30de6f7b9cbfb64232bb0c911ccb2191abe316550813ae25b2c7925b9",
+          "plugins/visual-explainer/kit/vendor/pele.mjs": "f5f81e8e796a36340f593f676466189c9183626082a5c6efab9b02a92c9a1da7",
+          "plugins/visual-explainer/mcp/README.md": "5053e611b4bd517d973d775758bb54a3df115f6d41a7b450a875d542de9a24eb",
+          "plugins/visual-explainer/mcp/server.mjs": "7e6319f204273a182db9e6788d36a72a8ea312959a00ed1e7a42b84194baa629",
+          "plugins/visual-explainer/plan/plan.css": "4b75b28d51a2cf9e4fbd97834712e81e43c2c4268d34d78faa05c9dc8a8bd76c",
+          "plugins/visual-explainer/plan/plan.js": "90469f84a29c159699aef582f54426a921d53b389e28754259cd96a80d7adb07",
+          "plugins/visual-explainer/plan/render.mjs": "658baa647333ce0f4df43d03bac962272e2697539f67eb5b4bbdd76423d15175",
+          "plugins/visual-explainer/pptx/README.md": "d984d23af1eb043df6408a652be32edc6e0e0ec23c5c79d59e2ad9136a0179eb",
+          "plugins/visual-explainer/pptx/export.mjs": "4677fd6a4619d9bf2bca15bf1fd0d33683cf38e3693786658151113aeffb4acc",
+          "plugins/visual-explainer/video/driver.js": "9a9332e9713f08f84af4481d82e12fc1569f42e64be28e9bc653b2874628edfe",
+          "plugins/visual-explainer/video/media.mjs": "6113a7e6368ac7260a072122c05f2c417d9a1fb5a04a76cc9d929a588910fe13",
+          "plugins/visual-explainer/video/render.mjs": "0226e85d0e27e8dad520af1c1f22ad656b20d04829be825bf88363a0e2b08aa1"
+        },
+        "収録対象外の実行環境向け資料、ページ例と画像。": {
+          "plugins/visual-explainer/references/extras.md": "feefd4974860569462c7e065777a0e4e91c0b690662186cb200ecc7f5b1a8b14",
+          "plugins/visual-explainer/references/kit.md": "8b74533892710552623ae91c161b550ec10a77aefc7557557a5cdeb9104e1760",
+          "plugins/visual-explainer/references/machines.md": "31d285bf643a0b927b6db7fb8600f2e867496948992d80d0cb978840f4d284f5",
+          "plugins/visual-explainer/references/motion.md": "fed82c41a8c56673aa7c4d009e0d3d3f6f180839bc52c9873db0625d2be1cd45",
+          "plugins/visual-explainer/references/slides.md": "26f8ad1053be5ababc69fd73d567144842e7b02c7b3a8e7cbdb2b1d98f367718",
+          "plugins/visual-explainer/references/themes.md": "d3507474c10fdb8904692b7cb3b5f42c70835f90ef878f2e07bde6c66ef11ef3",
+          "plugins/visual-explainer/references/video.md": "28f1d231af5cc9f7013f54cf1c5c44cd5a776e02b206be9cfabf4eb3a491d855",
+          "plugins/visual-explainer/templates/page.html": "aa1ff4078f4bd0ab371d943d94bd31819fedc7c7043dc15d33eca5b8671c4aad",
+          "plugins/visual-explainer/templates/slide-deck.html": "33b46e6ff79d4be35ddd933ffcba4bc13acb59feaaf0d515b467085a1ca93b25"
+        }
+      }
+    },
+    "humanizer-ja": {
+      "source": "https://github.com/gonta223/humanizer-ja",
+      "revision": "35d59240a1fc919fae818f55c76dd3f8205c79f1",
+      "source_path": ".",
+      "license": "MIT",
+      "files": {
+        "LICENSE": {
+          "source_path": "LICENSE",
+          "sha256": "f75eb14ec27966cd36603902343e942aa1d125e7ef78cfb786ba71b29938b7dc"
+        },
+        "REFERENCE.md": {
+          "source_path": "SKILL.md",
+          "sha256": "fa0c34a0c56ad69355a6ab1cc7ae04c3aec3a977534870b19a877f82bcafed55"
+        }
+      },
+      "excluded": {
+        "インストール方法などを記載した上流の案内。": {
+          "README.md": "f50f2e75e85e70cd1eadac4b961ba964ed7574bd4c76828090efb6fd15556d6e"
+        }
+      }
+    }
+  }
+}

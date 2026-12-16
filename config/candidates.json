@@ -305,6 +305,42 @@
       "revision": "0.9.1",
       "enabled": true,
       "note": "2026-12-16に利用者の指示で導入（mise の pipx:semble、MIT）。CLIだけを使い、MCP・サブエージェント・skillは入れていない（毎セッションの文脈負担を避けるため）。共通指示に使いどころを1文追加。初回はHugging Faceから公開モデルを取得し、索引は ~/Library/Caches/semble。拡張子のないファイル（scripts/run-notify など）は索引されない"
+    },
+    {
+      "id": "plannotator-visual-explainer",
+      "axis": "micro",
+      "source": "https://github.com/backnotprop/plannotator",
+      "skill": "plannotator-visual-explainer",
+      "measure": "計画・仕様の構成と図の読みやすさ",
+      "requires": [],
+      "status": "candidate",
+      "revision": "9386b50d4c9a959b3c1ac9e569c4aed8ee264676",
+      "enabled": false,
+      "note": "承認済み仕様 Q5 により skills/vendor/plannotator-visual-explainer/ を参照資料として利用（Apache-2.0）。出典と SHA-256 は skills/vendor/manifest.json に記録。"
+    },
+    {
+      "id": "visual-explainer",
+      "axis": "micro",
+      "source": "https://github.com/nicobailon/visual-explainer",
+      "skill": "visual-explainer",
+      "measure": "図・表の構成と要点の見つけやすさ",
+      "requires": [],
+      "status": "candidate",
+      "revision": "916b21212eac7ed002d00ef5dd12695099775521",
+      "enabled": false,
+      "note": "承認済み仕様 Q5 により skills/vendor/visual-explainer/ を参照資料として利用（MIT）。出典と SHA-256 は skills/vendor/manifest.json に記録。"
+    },
+    {
+      "id": "humanizer-ja",
+      "axis": "micro",
+      "source": "https://github.com/gonta223/humanizer-ja",
+      "skill": "humanizer-ja",
+      "measure": "日本語の定型表現・曖昧な出典・冗長さ",
+      "requires": [],
+      "status": "candidate",
+      "revision": "35d59240a1fc919fae818f55c76dd3f8205c79f1",
+      "enabled": false,
+      "note": "承認済み仕様 Q5 により skills/vendor/humanizer-ja/ を参照資料として利用（MIT）。出典と SHA-256 は skills/vendor/manifest.json に記録。"
     }
   ]
 }
