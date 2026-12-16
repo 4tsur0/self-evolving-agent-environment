@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,78 @@ def run(*args, env=None):
 
 
 class RunNotifyTest(unittest.TestCase):
+    def detached(self, *command):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        fake = root / 'orca'
+        fake.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$ORCA_LOG"\n')
+        fake.chmod(0o755)
+        env = {'PATH': f"{root}:{os.environ['PATH']}", 'ORCA_LOG': str(root / 'handoffs'),
+               'ORCA_TERMINAL_HANDLE': 'test-terminal', 'RUN_NOTIFY_MONITOR_INTERVAL': '0.05'}
+        d = root / 'run'
+        p = run('--detach', '--dir', str(d), '--', *command, env=env)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return d
+
+    def wait_for(self, path, ready=lambda text: True):
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            if path.exists():
+                text = path.read_text()
+                if ready(text):
+                    return text
+            time.sleep(0.02)
+        self.fail(f'timed out waiting for {path.name}, files: {sorted(p.name for p in path.parent.iterdir())}')
+
+    def sleeping_run(self):
+        # Obtain both PIDs independently of running.json, even on pre-monitor versions.
+        d = self.detached('sh', '-c', 'echo "$PPID $$"; exec sleep 60')
+        pids = self.wait_for(d / 'stdout.txt', lambda text: text.endswith('\n'))
+        wrapper, command = map(int, pids.split())
+        self.assertEqual(os.getpgid(command), wrapper)
+        self.assertNotEqual(wrapper, os.getpgrp())
+        return d, wrapper, command
+
+    def completion_with_handoff(self, d, mark):
+        text = self.wait_for(d / 'completion.json', lambda text: 'notify' in json.loads(text))
+        rec = json.loads(text)
+        self.assertTrue(rec['notify']['sent'], rec)
+        time.sleep(0.2)  # Allow several monitor polls after the wrapper exits.
+        calls = (d.parent / 'handoffs').read_text().splitlines()
+        self.assertEqual(len(calls), 1, calls)
+        self.assertIn('--to test-terminal --type handoff', calls[0])
+        self.assertIn('単発実行の' + mark, calls[0])
+        self.assertFalse((d / 'running.json').exists())
+        return rec
+
+    def test_detached_group_killed(self):
+        d, wrapper, command = self.sleeping_run()
+        os.killpg(wrapper, signal.SIGKILL)
+        rec = self.completion_with_handoff(d, '異常終了')
+        self.assertFalse(rec['ok'])
+        self.assertIsNone(rec['exit_code'])
+        self.assertIn('wrapper exited without completion', rec['abnormal'])
+        self.assertEqual(rec['command_pid'], command)
+        self.assertIn('command_alive', rec)
+
+    def test_detached_wrapper_sigterm(self):
+        d, wrapper, command = self.sleeping_run()
+        running = json.loads(self.wait_for(d / 'running.json', lambda s: json.loads(s).get('command_pid')))
+        self.assertEqual((running['wrapper_pid'], running['command_pid']), (wrapper, command))
+        os.kill(wrapper, signal.SIGTERM)
+        rec = self.completion_with_handoff(d, '異常終了')
+        self.assertEqual(rec['signal'], 'SIGTERM')
+        self.assertFalse(rec['ok'])
+        with self.assertRaises(ProcessLookupError):
+            os.kill(command, 0)
+
+    def test_detached_normal_single_handoff(self):
+        d = self.detached('sleep', '0.2')
+        rec = self.completion_with_handoff(d, '完了')
+        self.assertTrue(rec['ok'])
+        self.assertEqual(rec['exit_code'], 0)
+
     def test_foreground_records_exit_code(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp) / 'run'
