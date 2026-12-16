@@ -46,6 +46,8 @@ orca orchestration worker-start --task TASK_ID --worktree current --agent codex 
 
 **単発実行の完了通知**（2026-12-13確認）　`claude -p`、`codex exec`、`agy` の単発実行は `scripts/run-notify --detach [--title 名前] -- <コマンド>` で起動する。すぐに戻り、終了後に実行フォルダ（既定は一時フォルダの `agent-runs/<ID>/`、所有者のみ読み書き）へ `stdout.txt`、`stderr.txt`、`completion.json`（終了値、各CLIの機械可読出力から読んだ状態、成否）を書いてから、Orcaのhandoffを起動元の端末（`$ORCA_TERMINAL_HANDLE`）へ1通送る。Orcaのチャット型タブには端末の識別子がないため、その場合は自分のセッション（`orca_session_id:$ORCA_AGENT_SESSION_ID`）へ送る（2026-12-15確認。以前はチャット型タブで通知が送られず、Plannotatorの承認後に手で指示する必要があった）。`--to run:<id>` や `dispatch:<id>` も可。handoffは受け手を起こすので、親はターンを終えて待てばよい。実行中は `running.json` がある。状態の読み方は、Claudeが `type=result` の `subtype` と `is_error`、Codexが `exec --json` の `turn.completed`／`turn.failed`／`error`（中断時はどれも出ないため「no terminal event」で失敗扱い）、Antigravityが `--output-format json` の `status`。Antigravityはプロンプトを最後に置く（`agy --output-format json --print "<prompt>"`。`--print` は次の引数をプロンプトとして飲み込む）。Orcaの外では通知を送らず記録だけ残す。手番を終えたworkerは完了報告を送らないままなので、Orcaが「Worker stopped without reporting」という警告を一度だけ親へ送る。待っているだけなら無視してよい。Orcaに表示されるタスク名・タブ名・完了報告は日本語で書く（共通指示の「Language」）。
 
+**単発実行の異常終了**　`running.json` にラッパーとコマンドのPIDを記録する。ラッパーは `SIGTERM`・`SIGHUP`・`SIGINT` をコマンドに転送し、3秒以内に終了しなければ強制終了して、受信した信号を `completion.json` に残す。`--detach` では別セッションの監視プロセスが30秒ごと（試験時は `RUN_NOTIFY_MONITOR_INTERVAL` で秒数を指定）に確認し、ラッパーが完了記録を残さず消えた場合に `exit_code: null`、`ok: false`、`abnormal` を記録して異常終了を通知する。`command_alive: true` なら検出時にコマンドのPIDが残っていたため、再実行前に状態を確認する。
+
 ブランチとworktreeは増やしすぎない（共通指示の「Branch hygiene」）。
 
 - 続きの作業は今のworktreeとブランチで行う。新しいブランチやworktree（CLIの `--worktree`、Orcaの `new-child` / `new-top-level` を含む）は、人が頼んだときか、並行作業が衝突するときだけ作る。
