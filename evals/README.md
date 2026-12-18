@@ -19,3 +19,7 @@ CASE=retry-trace MATRIX_OUT="$(mktemp -d)" zsh evals/runner/codex_matrix.sh
 ```
 
 開始時に出力先を表示する。`CASE` の既定は `coding-regression`。順序は最小→手順付き、手順付き→最小、最小→手順付きとする。`results.tsv` の `reconnects` はログで `Reconnecting...` を含む行数を示す。拒否や枠不足では停止する。CLI が異常終了すると記録後に停止する。採点表と oracle は作業領域外に置き、回答と操作範囲は別途確認する。
+
+## エージェント間の受け渡し文を比べる
+
+親→子の委譲文と子の報告に caveman 風の簡潔指示を足す条件と足さない条件を、同じ課題で対にして比べる。手順・見込み・判定は [plan-handoff-caveman.md](plan-handoff-caveman.md)。実行器は [runner/handoff_matrix.py](runner/handoff_matrix.py)、集計は [runner/handoff_summary.py](runner/handoff_summary.py)。

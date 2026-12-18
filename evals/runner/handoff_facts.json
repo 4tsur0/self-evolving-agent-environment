@@ -1,0 +1,8 @@
+{
+  "_note": "Must-carry facts per case for the handoff (heuristic). Alternatives are separated by |. Matching is case-insensitive substring.",
+  "fix-port": ["port.py", "8080", "None", "bool", "65535", "ValueError", "ASCII"],
+  "refactor-tags": ["tags.py", "parse", "split", "order|順", "duplicat|重複", "strip"],
+  "shell-severity": ["answer.json", "ERROR", "WARNING", "INFO", "hidden|隠し|dotfile|.old.log", "first|先頭|1st"],
+  "coding-regression": ["normalize.py", "normalize_labels", "None", "strip", "lower", "TypeError", "依存|dependenc"],
+  "retry-trace": ["retry_trace.py", "test_retry_trace.py", "analyze", "R7", "E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10", "excluded", "superseded", "duplicates", "first_failure", "needed", "未確認", "保留", "メモ|memo|note"]
+}
