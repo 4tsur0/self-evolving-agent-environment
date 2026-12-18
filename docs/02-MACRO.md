@@ -50,6 +50,8 @@ orca orchestration worker-start --task TASK_ID --worktree current --agent codex 
 
 **単発実行の異常終了**　`running.json` にラッパーとコマンドのPIDを記録する。ラッパーは `SIGTERM`・`SIGHUP`・`SIGINT` をコマンドに転送し、3秒以内に終了しなければ強制終了して、受信した信号を `completion.json` に残す。`--detach` では別セッションの監視プロセスが30秒ごと（試験時は `RUN_NOTIFY_MONITOR_INTERVAL` で秒数を指定）に確認し、ラッパーが完了記録を残さず消えた場合に `exit_code: null`、`ok: false`、`abnormal` を記録して異常終了を通知する。`command_alive: true` なら検出時にコマンドのPIDが残っていたため、再実行前に状態を確認する。
 
+**後から閉じる点検**（2026-12-18実装）　ラッパーと監視プロセスが両方とも消えると、上の監視では閉じられない（2026-12-18に、`--detach --show` の実行が `completion.json` のないまま残り、Orcaのタスクも dispatched のまま残った）。そこで `--detach` の実行を状態フォルダの `active/` に登録する。状態フォルダは `$RUN_NOTIFY_STATE_DIR`、なければ `${XDG_STATE_HOME:-~/.local/state}/run-notify`（所有者のみ、700）。起動元は実行フォルダに `live.lock` を作り、その共有ロックをラッパーと監視プロセスにだけ持たせる（コマンドや表示用のタブには渡さない）。ロックは両方が終わると（強制終了でも）外れる。利用者や他のエージェントが直接起動した run-notify は、毎回切り離した点検（`run-notify --sweep`）を起こす。ログは状態フォルダの `sweep.log` で、1 MiBを超えると `sweep.log.1` へ移る。新しい実行の起動と終了は点検を待たない。点検は、ロックが外れていて完了記録のない実行を `abnormal`（`… (closed by a later run-notify)`）、`swept_at`、`command_alive` 付きで閉じ、`running.json` を消す。`--show` の実行ならタスクを failed にしようとし、その後で元の宛先へ異常終了を1通送る（元が `--no-notify` なら送らない）。別のセッションからのタスクの更新はOrcaに拒否されることがある。その場合は通知の本文に、タスクとRunのID、失敗の内容、そのまま実行すれば閉じられる `orca orchestration task-update` のコマンドが入る。通知も届かなければコマンドは `sweep.log` に残り、タスクは開いたままになる。状態フォルダか `active/` の所有者や権限が違うときは、直さずに警告を1行出し、登録も点検もしない。試験では `RUN_NOTIFY_STATE_DIR` を一時フォルダに向ける。
+
 ブランチとworktreeは増やしすぎない（共通指示の「Branch hygiene」）。
 
 - 続きの作業は今のworktreeとブランチで行う。新しいブランチやworktree（CLIの `--worktree`、Orcaの `new-child` / `new-top-level` を含む）は、人が頼んだときか、並行作業が衝突するときだけ作る。
