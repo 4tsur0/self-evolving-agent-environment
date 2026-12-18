@@ -1,0 +1,12 @@
+- id: C1
+  severity: blocking
+  where: specs/run-notify-sweep/spec.html:78,81 and scripts/run-notify:294-297,381-383
+  finding: Reusing `--dir` for a newer run is not handled in "閉じる条件" or "片付け", so a stale `active/` entry from an earlier crashed run will close a currently running execution in the same `run_dir` and mark the newer run's Orca task as `failed`.
+  evidence: `spec.html:78` states "`completion.json` がなく、ラッパーと監視プロセスの両方が、存在しないか別のプロセスに番号が再利用されている" and `spec.html:81` only exempts items where `completion.json` exists or `run_dir` is gone. Meanwhile `scripts/run-notify:381-383` generates a fresh `run_id` on every outer `--detach` call even when `--dir` is reused (overwriting `running.json` and `show.json` while no `completion.json` exists yet), which is why `monitor()` in `scripts/run-notify:294-297` explicitly checks `if record['wrapper_pid'] != args.monitor: return  # The caller has reused --dir for a new run.`
+  suggestion: Add the same check to "閉じる条件" and "片付け" (and AC3/AC5): before closing a run, inspect `run_dir/running.json` (safely, without following symlinks); if its `run_id` or `wrapper_pid` does not match the `active/` entry, do not write `completion.json` or update Orca—delete only the superseded `active/` entry (and optionally prune older `active/` entries pointing to the same `run_dir` when `--detach` starts).
+
+- id: C2
+  severity: blocking
+  where: specs/run-notify-sweep/spec.html:76, scripts/run-notify:326,381-384,396, and tests/test_run_notify.py:15-17
+  finding: `RUN_NOTIFY_CHILD` leaks into the wrapped user `command` environment, so gating sweeps on the absence of `RUN_NOTIFY_CHILD` (suggested by "`RUN_NOTIFY_CHILD` の付いたラッパー") will disable sweeping for any agent or test runner launched inside `run-notify --detach`.
+  evidence: `scripts/run-notify:396` launches `wrapper` with `env={**os.environ, 'RUN_NOTIFY_CHILD': run_dir.as_posix()}`, and `run_command` at `scripts/run-notify:326` spawns `command` without stripping `RUN_NOTIFY_CHILD`. Consequently, `scripts/run-notify:384` identifies the wrapper specifically via `detached_child = os.environ.get('RUN_NOTIFY_CHILD') == run_dir.as_posix()` rather than mere truthiness of `RUN_NOTIFY_CHILD`. In addition, `tests/test_run_notify.py:15-17` pops `ORCA_TERMINAL_HANDLE` and `ORCA_AGENT_SESSION_ID` from `os.environ`, but does not pop `RUN_NOTIFY_CHILD`, so running tests inside a `run-notify --detach` session (such as the `docs/10-DELIVERY-FLOW.md:51` or `wiki/verification/2026-12-13-completion-

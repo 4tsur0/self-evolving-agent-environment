@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>仕様: run-notify が終わり損ねた実行を後から閉じる</title>
+<!-- Spec template for docs/10-DELIVERY-FLOW. Self-contained: no scripts, no external assets.
+     Draw diagrams as inline SVG with the classes below (box + user/opus/astra/child/stop, arrow, loop, small).
+     Keep each acceptance criterion's id (AC1, AC2, ...) stable across revisions. -->
+<style>
+  :root { --ink:#1f2328; --muted:#59636e; --line:#d0d7de; --bg:#ffffff; --panel:#f6f8fa;
+          --user:#0969da; --opus:#8250df; --astra:#1a7f37; --child:#9a6700; --stop:#cf222e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink:#e6edf3; --muted:#9198a1; --line:#3d444d; --bg:#0d1117; --panel:#151b23;
+            --user:#4493f8; --opus:#ab7df8; --astra:#3fb950; --child:#d29922; --stop:#f85149; }
+  }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.7 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; }
+  main { max-width:920px; margin:0 auto; padding:24px 20px 64px; }
+  h1 { font-size:1.6rem; margin:0 0 4px; }
+  h2 { font-size:1.2rem; margin:40px 0 8px; padding-bottom:4px; border-bottom:1px solid var(--line); }
+  .lead { color:var(--muted); margin:0 0 16px; }
+  figure { margin:16px 0; padding:12px; background:var(--panel); border:1px solid var(--line); border-radius:8px; }
+  figcaption { color:var(--muted); font-size:.9rem; margin-top:6px; }
+  svg { width:100%; height:auto; display:block; }
+  svg text { fill:var(--ink); font-size:13px; font-family:inherit; }
+  svg .small { font-size:11px; fill:var(--muted); }
+  svg .box { fill:var(--bg); stroke:var(--line); stroke-width:1.5; rx:8; }
+  svg .user { stroke:var(--user); } svg .opus { stroke:var(--opus); } svg .astra { stroke:var(--astra); }
+  svg .child { stroke:var(--child); } svg .stop { stroke:var(--stop); }
+  svg .arrow { stroke:var(--muted); stroke-width:1.5; fill:none; marker-end:url(#arrow); }
+  svg .loop { stroke:var(--opus); stroke-width:1.5; fill:none; stroke-dasharray:5 4; marker-end:url(#arrow-opus); }
+  table { border-collapse:collapse; width:100%; font-size:.95rem; }
+  th, td { border:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+  th { background:var(--panel); }
+  .tag { display:inline-block; padding:0 6px; border-radius:4px; font-size:.8rem; border:1px solid currentColor; }
+  .t-user { color:var(--user); } .t-opus { color:var(--opus); } .t-astra { color:var(--astra); } .t-child { color:var(--child); }
+</style>
+</head>
+<body>
+<main>
+<h1>仕様: run-notify が終わり損ねた実行を後から閉じる</h1>
+<p class="lead">版: 2026-12-18・第5回 ・ 依頼元: EVA監視盤で「実行中」が残った件</p>
+
+<h2 id="conclusion">結論</h2>
+<p>run-notify は、後から起動されたときに、前の <code>--detach</code> の実行のうち、ラッパーと監視プロセスがどちらも終わって（記録の場所の生存のロックが取れて）完了記録もないものを、「異常終了」として閉じます。Orca のタスクも閉じようとし、元の起動者へ通知します（2026-12-18 の第1回で承認済み）。別のセッションからはタスクの更新が拒否されるため（2026-12-18 に確認）、その場合は通知にタスクの ID と、そのまま実行すれば閉じられるコマンドを入れます。</p>
+
+<h2 id="goal">目的</h2>
+<blockquote>run-notify 側の後始末を強くする。次に run-notify を起動したとき、本体も監視プロセスも消えていて完了記録がない実行を見つけたら、異常終了として閉じます。共通環境のリポジトリを変更します。</blockquote>
+<p>ラッパーと監視プロセスが同時に止まっても、実行の記録と Orca のタスクが「実行中」のまま残らないようにする。</p>
+<p>2026-12-18 の調査では、<code>--detach --show</code> で起動した実行が、ラッパー・コマンド・監視プロセス・表示用の端末ともに消えたのに <code>completion.json</code> がなく、Orca のタスクも <code>dispatched</code> のまま残っていました。止まった原因は分かっていません（同じ日の朝に Orca が起動し直していた）。</p>
+<p>用語: <code>--detach</code> の実行には3つのプロセスがある。<b>ラッパー</b>（<code>wrapper_pid</code>。コマンドを起動し、終わったら記録を閉じる）、<b>コマンド</b>（<code>command_pid</code>。利用者が指定したもの）、<b>監視プロセス</b>（<code>--monitor</code>。ラッパーが消えたら代わりに閉じる）。依頼文の「本体」はラッパーを指す。</p>
+<h2 id="overview">全体像</h2>
+<figure>
+<svg viewBox="0 0 880 250" role="img" aria-label="起動の記録、後からの点検、閉じる処理の流れ">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8c959f"/></marker>
+  </defs>
+  <rect class="box" x="20" y="20" width="230" height="64"/><text x="135" y="48" text-anchor="middle">--detach で起動</text><text x="135" y="68" text-anchor="middle" class="small">ラッパーと監視プロセス</text>
+  <rect class="box astra" x="330" y="20" width="230" height="64"/><text x="445" y="48" text-anchor="middle">実行の一覧に登録</text><text x="445" y="68" text-anchor="middle" class="small">本人だけが読める場所</text>
+  <rect class="box astra" x="20" y="160" width="230" height="64"/><text x="135" y="188" text-anchor="middle">次の run-notify 起動</text><text x="135" y="208" text-anchor="middle" class="small">一覧を点検</text>
+  <rect class="box astra" x="330" y="160" width="230" height="64"/><text x="445" y="188" text-anchor="middle">両方消えて記録なし</text><text x="445" y="208" text-anchor="middle" class="small">生存のロックが取れる</text>
+  <rect class="box stop" x="640" y="160" width="220" height="64"/><text x="750" y="188" text-anchor="middle">異常終了として閉じる</text><text x="750" y="208" text-anchor="middle" class="small">completion.json・Orca</text>
+  <path class="arrow" d="M250,52 H328"/>
+  <path class="arrow" d="M445,84 V120 H135 V158"/>
+  <path class="arrow" d="M250,192 H328"/>
+  <path class="arrow" d="M560,192 H638"/>
+</svg>
+<figcaption>緑の枠が新しく作る部分。正常に終わる実行と、今の監視プロセスによる後始末は変えない。</figcaption>
+</figure>
+
+<h2 id="rules">点検の決まり</h2>
+<table>
+<tr><th>項目</th><th>決まり</th></tr>
+<tr><td>一覧の場所</td><td>状態フォルダ <code>&lt;state&gt;</code> は <code>$RUN_NOTIFY_STATE_DIR</code>、なければ <code>${XDG_STATE_HOME:-~/.local/state}/run-notify</code>。項目は <code>&lt;state&gt;/active/*.json</code>、点検のログは <code>&lt;state&gt;/sweep.log</code>。フォルダは700、項目とログは最初から600で作る。既にある <code>&lt;state&gt;</code> か <code>active/</code> の所有者が本人でない、または権限が700でないときは、直さずに登録も点検もせず、起動元の標準エラーに警告を1行出す（実行そのものは続ける）。試験はこの場所を一時フォルダに向けて隔離する</td></tr>
+<tr><td>項目の識別</td><td>解決済みの記録の場所（絶対パス）から作ったハッシュを項目の名前にする。<code>--dir</code> を指定した場合も、ラッパーが正常に閉じたときに同じ項目を見つけて消せる。新しく登録するとき、同じ記録の場所を指す古い項目は消す</td></tr>
+<tr><td>登録する内容</td><td><code>--detach</code> の時点で、実行の記録の場所（解決済みの絶対パス）、ラッパーが記録に使う run_id、世代の印（起動ごとの乱数）、題名、コマンド名、開始時刻、元の宛先（<code>--to</code> を解決した値）、<code>--no-notify</code> の有無、ラッパーと監視プロセスの番号（記録用で、判定には使わない）。登録は2つ目のプロセスを起動した後に行い、登録した直後に <code>completion.json</code> があれば項目を消す（すぐ終わる実行の項目を残さない）</td></tr>
+<tr><td>同じプロセスかの照合</td><td>番号や <code>ps</code> による照合は行わない（引数の表示、パス、時刻帯の違いで生きている実行を誤って閉じるため。2026-12-18 にこの Mac で、Python が起動直後に別の実行ファイルへ置き換わり引数の表示が変わることを確認）。代わりに生存のロックを使う。起動元は子を起動する前に記録の場所の <code>live.lock</code>（600）を作って世代の印を書き、共有ロックを取る。そのロックを持つ開いたファイルをラッパーと監視プロセスに引き渡してから自分の分を閉じる。ラッパーと監視プロセスは終わるまでそれを持ち続け、利用者のコマンドや表示用の端末には引き継がない。ロックは、引き渡した全プロセスが終わると（強制終了でも）OS が外す（2026-12-18 にこの Mac で確認: 2つの保持者の片方を強制終了してもロックは取れず、両方を強制終了すると、孫のコマンドが生きていても取れた）。点検は <code>live.lock</code> の排他ロックを待たずに取ろうとし、取れたら「ラッパーと監視プロセスの両方が終わった」とみなす</td></tr>
+<tr><td>点検する起動</td><td>利用者や他のエージェントが直接起動し、引数の検査を通った run-notify だけ（引数の誤りで終わる起動は点検しない）。内部の起動（<code>--view</code>、<code>--monitor</code>、点検プロセス自身の <code>--sweep</code>、<code>RUN_NOTIFY_CHILD</code> が自分の記録の場所と一致するラッパー）は点検しない。<code>RUN_NOTIFY_CHILD</code> は利用者のコマンドにも引き継がれるので、変数があるだけでは内部の起動とみなさない（切り離した実行の中から起動した run-notify も点検する）</td></tr>
+<tr><td>点検の時機</td><td>新しい実行とは別の、切り離したプロセスで行う。点検プロセスは隠しオプション <code>run-notify --sweep</code>（<code>--</code> とコマンドは不要）として新しいセッションで起動し、標準入力と標準出力は捨て、標準エラーは <code>sweep.log</code> に向ける。起動する側は <code>sweep.log</code> を開く前に、1 MiBを超えていれば <code>sweep.log.1</code> へ置き換えて1世代だけ残す。点検プロセスは始めに <code>&lt;state&gt;/sweep-&lt;番号&gt;.pid</code> を作り、終わるときに消す（試験が自分の状態フォルダの点検だけを待てるようにする）。呼び出し元の出力をつかまないので、新しい実行の起動と終了は点検を待たない。Orca への照会には今と同じ時間の上限を使う。Orca は点検する側の環境で呼び、元の起動者の端末やセッションを名乗らない</td></tr>
+<tr><td>閉じる条件</td><td>次をこの順に確かめ、すべて満たすときだけ閉じる。(1) 記録の場所が本人の所有で、シンボリックリンクでない。<code>live.lock</code> も同じ。(2) <code>live.lock</code> の世代の印が項目と一致する（一致しなければ記録の場所が新しい実行に使い回されたとみなし、<code>completion.json</code> と Orca に触れず項目だけを消す）。(3) <code>live.lock</code> の排他ロックが取れる。(4) ロックを持ったまま <code>completion.json</code> がないことを確かめ直す。閉じ終わるまで排他ロックを持ち続けるので、ほかの点検が同じ実行を閉じることはない。<code>live.lock</code> がない、開けないなど判断できないときは閉じない。コマンドがまだ生きていても閉じ、そのことを記録する（今の監視プロセスと同じ扱い）</td></tr>
+<tr><td>閉じ方</td><td><code>completion.json</code> は既にあれば上書きしない方法（排他的な作成）で書く。内容は今の監視プロセスの記録と同じ項目に、<code>abnormal</code> = <code>"wrapper and monitor exited without completion (closed by a later run-notify)"</code>、<code>swept_at</code>（閉じた時刻）、<code>command_alive</code>（今の監視プロセスと同じく番号の生死だけで判断）を加える。題名・宛先・<code>--no-notify</code> は登録した元の値を使い、点検した側の値は使わない。後から閉じる経路だけ順序を変え、<code>--show</code> の実行なら先に Orca のタスクを <code>failed</code> にしようとし、その後で通知する（元が <code>--no-notify</code> なら通知しない）。件名の区分は「異常終了」。タスクの更新に何らかの失敗（拒否・時間切れ・エラー）があれば、通知の本文にタスクと Run の ID、失敗の内容、そのまま実行すれば閉じられる <code>orca orchestration task-update</code> のコマンドを入れる。結果は <code>orca_task</code> と <code>notify</code> に記録する。今の <code>finish()</code> の順序と本文は変えない</td></tr>
+<tr><td>取り合い</td><td>一覧の項目の置き換え・削除（登録、ラッパーと監視プロセスによる自分の項目の削除、点検による片付け）は、すべて一覧のロック <code>&lt;state&gt;/active/.lock</code> を短く持って行う。点検はこのロックと <code>live.lock</code> を待たずに取り、取れなければその項目を飛ばす。それ以外の書き手は最大2秒待ち、取れなければ何もせず次の点検に任せる（登録できなかったときは起動元の標準エラーに警告を出し、実行は続ける）。項目を消すときは、ロックを持ったまま、読み込んだ内容が今の項目と同じことを確かめてから消す。Orca への照会中は一覧のロックを持たない。決まった拡張子のファイルだけを項目とみなし、書き込み途中の仮ファイルは無視する（一定時間たった仮ファイルだけを片付ける）。途中で止まった点検が残したロックや仮のファイルで、項目が閉じられなくなったり消されたりしない</td></tr>
+<tr><td>片付け</td><td><code>completion.json</code> がすでにある項目、記録の場所が消えた項目、記録の場所か <code>live.lock</code> の所有者が本人でないかシンボリックリンクの項目、壊れた項目は、<code>completion.json</code> や Orca に触れず、一覧の項目だけを消し、<code>sweep.log</code> に理由を残す。ラッパーと監視プロセスは、<code>completion.json</code> を書き終えた後に自分の項目を消す（消し損ねても次の点検で片付く）</td></tr>
+</table>
+
+<h2 id="acceptance">受入条件</h2>
+<table>
+<tr><th>ID</th><th>観察できる結果</th><th>確かめ方</th></tr>
+<tr><td>AC1</td><td><code>--detach</code> で起動した実行が、「点検の決まり」の場所と権限で、決められた内容とともに一覧に登録される。正常に閉じると、閉じた時点か、遅くとも次の点検で一覧から消える。状態フォルダの所有者か権限が違えば登録も点検もせず警告を出す</td><td>状態の場所を一時フォルダに向けた試験</td></tr>
+<tr><td>AC2</td><td>後から run-notify を起動すると、閉じる条件に当てはまる実行が閉じられる。<code>completion.json</code> に <code>abnormal</code>（決められた文言）、<code>swept_at</code>、<code>command_alive</code> が残る。<code>--show</code> の実行なら Orca のタスクが <code>failed</code> になり、元の宛先へ通知が送られる（元が <code>--no-notify</code> なら送られない）。<code>--dir</code> を指定した実行でも同じ</td><td>監視プロセスを先に、続けてラッパーを強制終了し（ラッパーを先に止めると今の監視プロセスが閉じてしまうため）、Orca を模擬した試験。変更前のコードでの再現試験では、監視プロセスを一覧に頼らず <code>ps</code> で探す。点検は切り離して動くので、試験は <code>completion.json</code> ができるまで待つ</td></tr>
+<tr><td>AC3</td><td>ラッパーか監視プロセスのどちらかが生きている実行、生死を確かめられない実行、完了記録がある実行は閉じない。番号が別のプロセスに再利用されていれば消えたものとして扱う。記録の場所が新しい実行に使い回されていれば、新しい実行を閉じない。同時に2つの run-notify が点検しても、監視プロセスが閉じた直後に点検が走っても、1つの実行は1回だけ閉じられ、既にある <code>completion.json</code> は上書きされない。別のパス（コピーやシンボリックリンク）の run-notify から起動した実行や、別の時刻帯の環境から点検した場合も、生きている実行は閉じない。利用者のコマンドが生存のロックを持たない</td><td>生存（片方だけ生存を含む）・確認不能・完了済み・記録の場所の使い回し・同時点検・監視プロセスとの競合・切り離した実行の中からの起動・別のパスの run-notify・別の <code>TZ</code>・コマンドだけが生き残った場合（ロックが外れて閉じられる）の各試験</td></tr>
+<tr><td>AC4</td><td>Orca のタスクを閉じられなかった場合（別のセッションが Run を担当していて拒否される場合、時間切れ、その他のエラー）や、元の宛先に通知を送れなかった場合、そのエラーの内容が <code>completion.json</code> に残る。タスクを閉じられなかった場合は、通知の本文にタスクと Run の ID と失敗の内容が入る。Run の担当を奪う操作も、元の起動者を名乗る操作もしない。点検の Orca 呼び出しが60秒止まっても、<code>--detach</code> の起動は2秒以内に戻り、前景の実行の終了は点検を待たない</td><td>Orca の拒否・送信失敗を模擬した試験と、点検の呼び出しだけを止める偽の Orca での時間の試験（新しい実行は <code>--no-notify</code>）</td></tr>
+<tr><td>AC5</td><td>片付けの決まりどおりに一覧の項目だけを消す。一覧の外のファイル、リンクの先、他人のファイルや記録の場所を読んだり書いたり消したりしない。途中で止まった点検の残骸があっても、次の点検で正しく閉じられる</td><td>壊れた項目・消えた記録・完了済み・リンク・残ったロックの試験</td></tr>
+<tr><td>AC6</td><td>既存の試験がすべて通る（既存の試験は状態の場所を一時フォルダに向けるよう改め、利用者の実際の一覧に触れない。すべての試験は、終わる前に自分の状態フォルダの <code>sweep-*.pid</code> にある点検プロセスだけを待つか止め、利用者の点検には触れない）。AC2 の再現試験は、変更前のコードで記録が閉じられずに失敗し、変更後に通る</td><td><code>tests/test_run_notify.py</code> の結果と、変更前のコミットで実行した記録</td></tr>
+</table>
+
+<h2 id="constraints">必須の制約と、提案にすぎない方法</h2>
+<table>
+<tr><th>種類</th><th>内容</th></tr>
+<tr><td>必須</td><td>Run の担当の引き継ぎ（<code>run-use</code>）など、別のセッションの管理を奪う操作をしない</td></tr>
+<tr><td>必須</td><td>一覧と記録は本人だけが読める場所に置き、外部へ送らない</td></tr>
+<tr><td>必須</td><td>正常に終わる実行と、今の監視プロセスによる後始末の動きを変えない</td></tr>
+<tr><td>提案</td><td>ロックは <code>fcntl.flock</code>（生存のロックは、起動元が開いたファイルを <code>pass_fds</code> でラッパーと監視プロセスに渡し、各自が受け取った直後に継承不可にする）、<code>completion.json</code> の排他的な作成は仮ファイルからの <code>os.link</code>。通知の送信に失敗したときは標準エラーの内容も記録する</td></tr>
+</table>
+
+<h2 id="scope">範囲</h2>
+<p><b>やらないこと</b>: ラッパーと監視プロセスまで止まった原因の調査、この機能より前に残った記録の自動修正、EVA監視盤の変更（別の仕様で扱う）。</p>
+<p><b>編集してよいパス</b>: <code>scripts/run-notify</code>、<code>tests/test_run_notify.py</code>、<code>docs/02-MACRO.md</code>（run-notify の説明の箇所）</p>
+<p><b>禁止する近道</b>: テストを弱める・飛ばす・消す、テストの入力をハードコードする、合意なく範囲を変える、実行していない確認を報告する。</p>
+
+<h2 id="risks">危険と確かめ方</h2>
+<ul>
+<li>動いている実行を誤って閉じる危険。生存のロックが取れた（ラッパーと監視プロセスが両方終わった）場合だけ閉じ、判断できなければ閉じない。AC3 で確かめる。</li>
+<li>新しい実行が遅くなる危険。点検を切り離したプロセスで行う。AC4 で Orca が応答しない場合を確かめる。</li>
+<li>一覧の外のファイルを読んだり消したりする危険。権限とリンクの扱いを AC1・AC5 で確かめる。</li>
+<li>別のセッションの Run を奪う危険。担当の引き継ぎをしないことを AC4 で確かめる。</li>
+<li>元の起動者がもう存在せず、通知が届かない場合がある。送れなかったことを記録するだけにし、AC4 で確かめる。</li>
+</ul>
+
+<h2 id="questions">未決事項</h2>
+<p>なし（2026-12-18 の第1回で、後から閉じたときに元の起動者へ通知することを承認済み）。</p>
+</main>
+</body>
+</html>
