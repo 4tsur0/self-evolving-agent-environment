@@ -580,5 +580,478 @@ class SweepTest(IsolatedState):
         self.closes_after_both_die(d, notified=False)
 
 
+    # --- AC1 ---------------------------------------------------------------------------------
+
+    def test_detached_run_is_listed_privately_and_unlisted_when_it_ends(self):
+        real = self.root / 'real'
+        real.mkdir()
+        alias = self.root / 'alias'
+        alias.symlink_to(real)
+        go, command = self.gate()
+        d = alias / 'run'
+        before = time.time()
+        d, entry = self.launch('--title', '登録の確認', d=d, command=command)
+        live = d / 'live.lock'
+        for path, mode in ((self.state, 0o700), (self.state / 'active', 0o700),
+                           (self.entry_path(d), 0o600), (live, 0o600), (self.state / 'sweep.log', 0o600)):
+            st = os.lstat(path)
+            self.assertEqual((stat.S_IMODE(st.st_mode), st.st_uid), (mode, os.getuid()), path)
+        self.assertEqual(set(entry), {'run_dir', 'run_id', 'generation', 'title', 'command', 'started_at', 'to',
+                                      'no_notify', 'wrapper_pid', 'monitor_pid'})
+        self.assertEqual(entry['run_dir'], os.path.realpath(real / 'run'))
+        self.assertEqual(self.entry_path(d).name,
+                         hashlib.sha256(os.fsencode(entry['run_dir'])).hexdigest()[:32] + '.json')
+        self.assertEqual(live.read_text().strip(), entry['generation'])
+        self.assertEqual(len(entry['generation']), 32)
+        self.assertEqual((entry['run_id'], entry['title'], entry['command'], entry['to'], entry['no_notify']),
+                         ('run', '登録の確認', 'sh', 'lead', False))
+        self.assertEqual(self.started(d)['wrapper_pid'], entry['wrapper_pid'])
+        self.assertIn(f"--monitor {entry['wrapper_pid']} ", command_line(entry['monitor_pid']))
+        from datetime import datetime
+        self.assertGreaterEqual(datetime.fromisoformat(entry['started_at']).timestamp(), before - 1)
+        self.assert_ends_normally(d, go)
+
+    def test_entry_left_by_a_run_that_could_not_unlist_goes_with_the_next_sweep(self):
+        go, command = self.gate()
+        d, entry = self.launch('--no-notify', command=command)
+        self.settle()
+        held = os.open(self.state / 'active' / '.lock', os.O_RDWR)
+        try:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            go.touch()
+            self.assertTrue(json.loads(self.wait_for(d / 'completion.json'))['ok'])
+            # The wrapper and the monitor give up on the busy registry after 2 s and exit.
+            self.wait_gone(entry['wrapper_pid'], timeout=10)
+            self.wait_gone(entry['monitor_pid'], timeout=10)
+            self.assertTrue(self.entry_path(d).exists())
+        finally:
+            os.close(held)
+        self.trigger()
+        self.assertFalse(self.entry_path(d).exists())
+        self.assertIn(f'the run has completion.json: {os.path.realpath(d)}', self.sweep_log())
+
+    def test_launch_waits_at_most_half_a_second_for_a_busy_registry(self):
+        (self.state / 'active').mkdir(parents=True, mode=0o700)
+        self.state.chmod(0o700)
+        held = os.open(self.state / 'active' / '.lock', os.O_RDWR | os.O_CREAT, 0o600)
+        try:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            d = self.fresh()
+            start = time.monotonic()
+            p = run('--detach', '--no-notify', '--dir', str(d), '--', 'true', env=self.env())
+            took = time.monotonic() - start
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertLess(took, 2.0)
+            self.assertEqual(len(p.stderr.splitlines()), 1, p.stderr)
+            self.assertIn('registry busy', p.stderr)
+            self.assertTrue(json.loads(self.wait_for(d / 'completion.json'))['ok'])
+            self.assertFalse(self.entry_path(d).exists())
+        finally:
+            os.close(held)
+
+    def test_state_folder_that_is_not_private_is_left_alone(self):
+        target = self.root / 'target'
+        target.mkdir(mode=0o700)
+        def loose(state):
+            state.mkdir(mode=0o700)
+            state.chmod(0o755)
+        def loose_active(state):
+            (state / 'active').mkdir(parents=True, mode=0o700)
+            state.chmod(0o700)
+            (state / 'active').chmod(0o755)
+        def link(state):
+            state.symlink_to(target)
+        for name, make in (('mode', loose), ('active-mode', loose_active), ('link', link)):
+            with self.subTest(name):
+                state = self.root / f'state-{name}'
+                make(state)
+                listing = sorted(str(p.relative_to(self.root)) for p in self.root.rglob('*') if 'state-' in str(p) or 'target' in str(p))
+                modes = {p: stat.S_IMODE(os.lstat(p).st_mode) for p in (state, state / 'active') if os.path.lexists(p)}
+                env = self.env(RUN_NOTIFY_STATE_DIR=str(state))
+                d = self.fresh()
+                p = run('--detach', '--no-notify', '--dir', str(d), '--', 'true', env=env)
+                self.assertEqual(p.returncode, 0, p.stderr)
+                self.assertEqual(len(p.stderr.splitlines()), 1, p.stderr)
+                self.assertIn('warning', p.stderr)
+                self.assertTrue(json.loads(self.wait_for(d / 'completion.json'))['ok'])
+                f = self.fresh('fg')
+                p = run('--no-notify', '--dir', str(f), '--', 'true', env=env)
+                self.assertEqual(p.returncode, 0, p.stderr)
+                self.assertEqual(len(p.stderr.splitlines()), 1, p.stderr)
+                self.assertTrue(json.loads((f / 'completion.json').read_text())['ok'])
+                time.sleep(0.3)  # time for a sweep, had one been started
+                self.assertEqual(sorted(str(p.relative_to(self.root)) for p in self.root.rglob('*') if 'state-' in str(p) or 'target' in str(p)), listing)
+                self.assertEqual({p: stat.S_IMODE(os.lstat(p).st_mode) for p in modes}, modes)
+
+    def test_default_state_folders(self):
+        xdg = self.root / 'xdg'
+        home = self.root / 'home'
+        cases = (({'XDG_STATE_HOME': str(xdg)}, xdg / 'run-notify'),
+                 ({'XDG_STATE_HOME': None, 'HOME': str(home)}, home / '.local' / 'state' / 'run-notify'))
+        for extra, state in cases:
+            with self.subTest(state=str(state)):
+                self.states.append(state)
+                go, command = self.gate()
+                env = self.env(RUN_NOTIFY_STATE_DIR=None, **extra)
+                d = self.fresh()
+                p = run('--detach', '--no-notify', '--dir', str(d), '--', *command, env=env)
+                self.assertEqual(p.returncode, 0, p.stderr)
+                entry = self.entry(d, state)
+                self.stop_later(entry)
+                self.assertEqual(stat.S_IMODE(os.lstat(state).st_mode), 0o700)
+                go.touch()
+                self.wait_for(d / 'completion.json')
+                self.wait_gone(entry['wrapper_pid'])
+                self.assertFalse(self.entry_path(d, state).exists())
+        self.assertFalse((self.state).exists())
+
+    def test_sweep_log_is_rotated_above_one_mebibyte(self):
+        (self.state / 'active').mkdir(parents=True, mode=0o700)
+        self.state.chmod(0o700)
+        log = self.state / 'sweep.log'
+        old = b'x' * (1 << 20) + b'\n'
+        log.write_bytes(old)
+        log.chmod(0o600)
+        self.trigger()
+        self.assertEqual((self.state / 'sweep.log.1').read_bytes(), old)
+        self.assertLess(log.stat().st_size, 4096)
+        self.assertEqual(stat.S_IMODE(log.stat().st_mode), 0o600)
+
+    # --- AC3 ---------------------------------------------------------------------------------
+
+    def test_sweep_keeps_runs_while_the_wrapper_or_the_monitor_lives(self):
+        go, command = self.gate()
+        a, ea = self.launch('--no-notify', command=command)  # wrapper lives
+        b, eb = self.launch('--no-notify', env=self.env(RUN_NOTIFY_MONITOR_INTERVAL='60'))  # monitor lives
+        self.started(a)
+        self.started(b)
+        self.settle()
+        os.kill(ea['monitor_pid'], signal.SIGKILL)
+        os.kill(eb['wrapper_pid'], signal.SIGKILL)
+        self.wait_gone(ea['monitor_pid'])
+        self.wait_gone(eb['wrapper_pid'])
+        self.trigger()
+        self.assert_open(a)
+        self.assert_open(b)
+        os.kill(eb['monitor_pid'], signal.SIGKILL)
+        self.wait_gone(eb['monitor_pid'])
+        self.trigger()
+        self.assertEqual(self.completion(b)['abnormal'], SWEPT)
+        self.assert_open(a)
+        self.assert_ends_normally(a, go)
+
+    def test_sweep_keeps_runs_it_cannot_judge(self):
+        (a, _, _), (b, _, _) = self.dead_runs(2, '--no-notify')
+        (a / 'live.lock').unlink()
+        (b / 'live.lock').chmod(0)
+        self.addCleanup((b / 'live.lock').chmod, 0o600)
+        self.trigger()
+        self.assert_open(a)
+        self.assert_open(b)
+        self.assertEqual(self.sweep_log().count('cannot open live.lock'), 2, self.sweep_log())
+
+    def test_sweep_only_unlists_a_run_that_has_completion_json(self):
+        d, entry, _ = self.dead_run('--show', '--title', 'T')
+        done = d / 'completion.json'
+        done.write_text('{"ok": true, "exit_code": 0}\n')
+        before_stat, before = os.stat(done), len(self.calls())
+        self.trigger()
+        self.assertFalse(self.entry_path(d).exists())
+        self.assertEqual(done.read_text(), '{"ok": true, "exit_code": 0}\n')
+        self.assertEqual(os.stat(done).st_mtime_ns, before_stat.st_mtime_ns)
+        self.assertTrue((d / 'running.json').exists())
+        self.assertEqual(self.calls(before), [])
+
+    def test_sweep_spares_a_new_run_in_a_reused_folder(self):
+        d, old, rec = self.dead_run('--no-notify')
+        stale = self.entry_path(d).read_bytes()
+        os.kill(rec['command_pid'], signal.SIGKILL)
+        shutil.rmtree(d)
+        go, command = self.gate()
+        d, new = self.launch('--no-notify', d=d, command=command)
+        self.started(d)
+        self.settle()
+        self.assertNotEqual(new['generation'], old['generation'])
+        self.entry_path(d).write_bytes(stale)  # the registry still lists the earlier run
+        self.trigger()
+        self.assertFalse((d / 'completion.json').exists())
+        self.assertFalse(self.entry_path(d).exists())
+        self.assertIn('the run folder now belongs to a newer run', self.sweep_log())
+        go.touch()
+        rec = json.loads(self.wait_for(d / 'completion.json'))
+        self.assertTrue(rec['ok'])
+        self.assertNotIn('swept_at', rec)
+
+    def test_sweep_spares_a_folder_recreated_after_it_opened_live_lock(self):
+        d, old, rec = self.dead_run('--no-notify')
+        os.kill(rec['command_pid'], signal.SIGKILL)
+        hook = self.root / 'hook'
+        hook.mkdir()
+        (hook / 'opened.wait').touch()
+        run('--no-notify', '--dir', str(self.fresh('fg')), '--', 'true',
+            env=self.env('other', RUN_NOTIFY_TEST_HOOK=str(hook)))
+        self.wait_for(hook / 'opened.reached')
+        # While the sweep holds the old live.lock open, the folder is replaced by a new live run.
+        shutil.rmtree(d)
+        go, command = self.gate()
+        d, new = self.launch('--no-notify', d=d, command=command)
+        self.started(d)
+        (hook / 'opened.go').touch()
+        self.settle()
+        self.assertFalse((d / 'completion.json').exists())
+        self.assertTrue((d / 'running.json').exists())
+        self.assertEqual(self.entry(d)['generation'], new['generation'])
+        self.assertIn('live.lock was replaced while checking', self.sweep_log())
+        self.assert_ends_normally(d, go)
+
+    def test_simultaneous_sweeps_close_a_run_once(self):
+        d, _, _ = self.dead_run('--show', '--title', 'T')
+        before = len(self.calls())
+        env = full_env(self.env('other'))
+        sweeps = [subprocess.Popen([sys.executable, str(SCRIPT), '--sweep'], env=env,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for _ in range(4)]
+        for p in sweeps:
+            self.assertEqual(p.wait(timeout=30), 0)
+        self.assertEqual(self.completion(d)['abnormal'], SWEPT)
+        calls = self.calls(before)
+        self.assertEqual(len(self.of_kind(calls, 'orchestration', 'task-update')), 1, calls)
+        self.assertEqual(len(self.of_kind(calls, 'orchestration', 'send')), 1, calls)
+        self.assertFalse(self.entry_path(d).exists())
+
+    def test_sweep_waits_for_a_sweep_that_is_closing_and_recovers_when_it_was_killed(self):
+        d, _, _ = self.dead_run('--show', '--title', 'T')
+        before = len(self.calls())
+        hook = self.root / 'hook'
+        hook.mkdir()
+        (hook / 'locked.wait').touch()
+        first = subprocess.Popen([sys.executable, str(SCRIPT), '--sweep'], start_new_session=True,
+                                 env=full_env(self.env('other', RUN_NOTIFY_TEST_HOOK=str(hook))),
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.addCleanup(lambda: first.poll() is None and first.kill())
+        self.wait_for(hook / 'locked.reached')
+        # Another sweep while the first holds live.lock exclusively leaves the run alone.
+        second = subprocess.Popen([sys.executable, str(SCRIPT), '--sweep'], env=full_env(self.env('other')),
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.assertEqual(second.wait(timeout=30), 0)
+        self.assert_open(d)
+        # The first sweep dies half way, leaving its pid file and a half-written temp record.
+        first.kill()
+        first.wait()
+        self.assertTrue((self.state / f'sweep-{first.pid}.pid').exists())
+        (d / 'completion.tmp').write_text('{"partial": ')
+        self.trigger()
+        rec = self.completion(d)
+        self.assertEqual(rec['abnormal'], SWEPT)
+        self.assertFalse((d / 'completion.tmp').exists())
+        self.assertFalse((self.state / f'sweep-{first.pid}.pid').exists())
+        calls = self.calls(before)
+        self.assertEqual(len(self.of_kind(calls, 'orchestration', 'task-update')), 1, calls)
+        self.assertEqual(len(self.of_kind(calls, 'orchestration', 'send')), 1, calls)
+
+    def test_sweep_right_after_the_monitor_closed_the_run_changes_nothing(self):
+        d, entry = self.launch('--title', 'T', env=self.env('lead', FAKE_SLEEP='send=1'))
+        self.started(d)
+        self.settle()
+        os.kill(entry['wrapper_pid'], signal.SIGKILL)
+        # The monitor writes completion.json, then spends 1 s on its handoff while sweeps run.
+        first = self.wait_for(d / 'completion.json')
+        for _ in range(3):
+            self.trigger()
+        self.wait_gone(entry['monitor_pid'], timeout=10)
+        self.trigger()
+        rec = self.completion(d)
+        self.assertEqual(rec['abnormal'], 'wrapper exited without completion (killed?)')
+        self.assertNotIn('swept_at', rec)
+        self.assertTrue(rec['notify']['sent'])
+        self.assertEqual(json.loads(first)['started_at'], rec['started_at'])
+        self.assertEqual(len(self.of_kind(self.calls(), 'orchestration', 'send')), 1)
+        self.assertFalse(self.entry_path(d).exists())
+
+    def test_run_inside_a_detached_run_sweeps_but_spares_its_parent(self):
+        start = self.root / 'start'
+        go = self.root / 'go-parent'
+        inner = self.fresh('inner')
+        script = (f'while [ ! -e {shlex.quote(str(start))} ]; do sleep 0.02; done; '
+                  f'"$0" {shlex.quote(str(SCRIPT))} --no-notify --dir {shlex.quote(str(inner))} -- true; '
+                  f'while [ ! -e {shlex.quote(str(go))} ]; do sleep 0.02; done')
+        parent, _ = self.launch('--no-notify', command=['sh', '-c', script, sys.executable])
+        self.started(parent)
+        dead, _, _ = self.dead_run('--no-notify')
+        start.touch()  # the parent's command now runs run-notify, whose sweep is the only one after the deaths
+        self.wait_for(inner / 'completion.json')
+        self.wait_for(dead / 'completion.json', timeout=10)
+        self.settle()
+        self.assertEqual(self.completion(dead)['abnormal'], SWEPT)
+        self.assert_open(parent)
+        self.assert_ends_normally(parent, go)
+
+    def test_live_runs_from_another_copy_or_link_or_time_zone_are_spared(self):
+        copy = self.root / 'copy' / 'run-notify'
+        copy.parent.mkdir()
+        shutil.copy2(SCRIPT, copy)
+        link = self.root / 'link-run-notify'
+        link.symlink_to(SCRIPT)
+        go, command = self.gate()
+        a, _ = self.launch('--no-notify', command=command, script=copy, env=self.env(TZ='UTC'))
+        b, _ = self.launch('--no-notify', command=command, script=link, env=self.env(TZ='America/Los_Angeles'))
+        self.started(a)
+        self.started(b)
+        dead, _, _ = self.dead_run('--no-notify', env=self.env(TZ='UTC'))
+        self.trigger(env=self.env('other', TZ='Asia/Tokyo'))
+        self.trigger(env=self.env('other', TZ='Pacific/Kiritimati'), script=copy)
+        self.assertEqual(self.completion(dead)['abnormal'], SWEPT)
+        self.assert_open(a)
+        self.assert_open(b)
+        self.assert_ends_normally(a, go)
+        self.assert_ends_normally(b, go)
+
+    def test_pids_in_the_entry_do_not_decide(self):
+        go, command = self.gate()
+        live, _ = self.launch('--no-notify', command=command)
+        self.started(live)
+        dead, _, _ = self.dead_run('--no-notify')
+        gone = subprocess.Popen(['true'])
+        gone.wait()
+        self.rewrite_entry(dead, wrapper_pid=os.getpid(), monitor_pid=os.getpid())  # live, unrelated
+        self.rewrite_entry(live, wrapper_pid=gone.pid, monitor_pid=gone.pid)        # gone
+        self.trigger()
+        self.assertEqual(self.completion(dead)['abnormal'], SWEPT)
+        self.assert_open(live)
+        self.assert_ends_normally(live, go)
+
+    # --- AC4 ---------------------------------------------------------------------------------
+
+    def test_refused_task_update_reaches_the_original_launcher_with_a_runnable_command(self):
+        odd = self.root / "run dir 'quoted' 日本語"
+        d, _, _ = self.dead_run('--show', '--title', 'T', dirs={0: odd})
+        before = len(self.calls())
+        self.trigger(env=self.env('other', FAKE_FAIL='task-update'))
+        rec = self.completion(d)
+        task = rec['orca_task']
+        self.assertEqual((task['status'], task['task'], task['run']), ('failed', 'task_t', 'run_t'))
+        self.assertIn('consumer_fenced', task['error'])
+        self.assertTrue(rec['notify']['sent'])
+        calls = self.calls(before)
+        self.assertEqual([c['args'][:2] for c in calls],
+                         [['orchestration', 'task-update'], ['orchestration', 'send']])
+        self.assertEqual({c['terminal'] for c in calls}, {'other'})
+        self.assertFalse(any(a in c['args'] for c in calls for a in ('--from', 'run-use', '--terminal')))
+        send = calls[1]['args']
+        self.assertEqual(send[send.index('--to') + 1], 'lead')
+        body = send[send.index('--body') + 1]
+        for text in ('task_t', 'run_t', 'consumer_fenced', f'{os.path.realpath(d)}/completion.json'):
+            self.assertIn(text, body)
+        expected = ['orca', 'orchestration', 'task-update', '--id', 'task_t', '--run', 'run_t', '--status', 'failed',
+                    '--result', f'異常終了（{SWEPT}）。記録: {os.path.realpath(d)}/completion.json']
+        self.assertEqual(shlex.split(body.split(CLOSE_HINT, 1)[1]), expected)
+        self.assertEqual(shlex.split(task['command']), expected)
+        update = calls[0]['args']
+        self.assertEqual(update[:-1], expected[1:])  # the command repeats the update that was refused
+
+    def test_failed_handoff_is_recorded_and_the_close_command_logged(self):
+        d, _, _ = self.dead_run('--show', '--title', 'T')
+        self.trigger(env=self.env('other', FAKE_FAIL='task-update,send'))
+        rec = self.completion(d)
+        self.assertEqual((rec['notify']['sent'], rec['notify']['exit_code']), (False, 1))
+        self.assertIn('consumer_fenced', rec['notify']['error'])
+        self.assertIn(rec['orca_task']['command'], self.sweep_log())
+
+    def test_no_notify_run_with_a_refused_task_update_logs_the_close_command(self):
+        d, _, _ = self.dead_run('--show', '--no-notify', '--title', 'T')
+        before = len(self.calls())
+        self.trigger(env=self.env('other', FAKE_FAIL='task-update'))
+        rec = self.completion(d)
+        self.assertNotIn('notify', rec)
+        self.assertEqual(self.of_kind(self.calls(before), 'orchestration', 'send'), [])
+        self.assertIn(f"to close it run: {rec['orca_task']['command']}", self.sweep_log())
+
+    def test_stalled_orca_in_a_sweep_delays_no_run(self):
+        self.overrun_expected = True
+        d, _, _ = self.dead_run('--show', '--title', 'T')
+        before = len(self.calls())
+        env = self.env('other', FAKE_SLEEP='task-update=60')
+        def timed(*args):
+            start = time.monotonic()
+            p = run(*args, env=env)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            return time.monotonic() - start
+        took = [timed('--no-notify', '--dir', str(self.fresh('fg')), '--', 'true')]
+        deadline = time.monotonic() + 10
+        while not self.of_kind(self.calls(before), 'orchestration', 'task-update'):
+            self.assertLess(time.monotonic(), deadline, 'the sweep never called orca')
+            time.sleep(0.05)
+        # The sweep is now stuck in Orca; new runs neither wait for it nor for each other's sweeps.
+        later = self.fresh()
+        took.append(timed('--detach', '--no-notify', '--dir', str(later), '--', 'true'))
+        took.append(timed('--no-notify', '--dir', str(self.fresh('fg')), '--', 'true'))
+        self.assertLess(max(took), 2.0, took)
+        self.assertTrue(json.loads(self.wait_for(later / 'completion.json'))['ok'])
+        # The record was closed before Orca was asked; only the Orca result is still pending.
+        pending = self.completion(d)
+        self.assertEqual(pending['abnormal'], SWEPT)
+        self.assertNotIn('orca_task', pending)
+        # Orca's usual 30 s limit ends the call; the record keeps the error and the handoff the command.
+        rec = json.loads(self.wait_for(d / 'completion.json', lambda t: 'notify' in json.loads(t), timeout=45))
+        self.assertIn('timed out', rec['orca_task']['error'])
+        send = self.of_kind(self.calls(before), 'orchestration', 'send')[0]
+        self.assertIn(rec['orca_task']['command'], send[send.index('--body') + 1])
+
+    # --- AC5 ---------------------------------------------------------------------------------
+
+    def test_sweep_cleans_only_the_registry_and_never_follows_links(self):
+        (closable, _, _), (linked, linked_entry, _), (lock_linked, ll_entry, _), (gone, _, gone_rec) = \
+            self.dead_runs(4, '--no-notify')
+        active = self.state / 'active'
+        outside = self.root / 'outside'
+        outside.mkdir()
+        secret = outside / 'secret.json'
+        secret.write_text('{"keep": true}\n')
+        def put(name, data):
+            (active / name).write_bytes(data)
+            (active / name).chmod(0o600)
+        # a broken entry, and one whose name does not match its run folder
+        put('0' * 32 + '.json', b'{not json')
+        put('1' * 32 + '.json', json.dumps({'run_dir': str(closable), 'generation': 'x'}).encode())
+        # an entry that is a link to a file outside the registry
+        (active / ('2' * 32 + '.json')).symlink_to(secret)
+        # a run listed through a link to its folder (its own entry removed)
+        self.entry_path(linked).unlink()
+        alias = self.root / 'alias-of-run'
+        alias.symlink_to(linked)
+        put(hashlib.sha256(os.fsencode(str(alias))).hexdigest()[:32] + '.json',
+            json.dumps({**linked_entry, 'run_dir': str(alias)}).encode())
+        # a run whose live.lock is a link to an outside file with the right mark
+        outside_lock = outside / 'lock'
+        outside_lock.write_text(ll_entry['generation'] + '\n')
+        (lock_linked / 'live.lock').unlink()
+        (lock_linked / 'live.lock').symlink_to(outside_lock)
+        # a run whose folder is gone
+        os.kill(gone_rec['command_pid'], signal.SIGKILL)
+        shutil.rmtree(gone)
+        # files that are not entries, temp files old and new, a pid file of a sweep that died
+        put('notes.txt', b'keep')
+        put(entry_name(closable) + '.bak', b'keep')
+        put('.old.tmp', b'{}')
+        os.utime(active / '.old.tmp', (time.time() - 7200,) * 2)
+        put('.new.tmp', b'{}')
+        dead_pid = subprocess.Popen(['true'])
+        dead_pid.wait()
+        (self.state / f'sweep-{dead_pid.pid}.pid').write_text(f'{dead_pid.pid}\n')
+        outside_before = {p: (p.read_bytes(), os.lstat(p).st_mtime_ns) for p in (secret, outside_lock)}
+        linked_before = sorted(p.name for p in linked.iterdir())
+        self.trigger()
+        self.assertEqual(self.completion(closable)['abnormal'], SWEPT)
+        self.assertEqual(sorted(p.name for p in active.iterdir()),
+                         sorted(['.lock', '.new.tmp', 'notes.txt', entry_name(closable) + '.bak']))
+        self.assertEqual({p: (p.read_bytes(), os.lstat(p).st_mtime_ns) for p in outside_before}, outside_before)
+        self.assertEqual(sorted(p.name for p in linked.iterdir()), linked_before)
+        self.assertFalse((lock_linked / 'completion.json').exists())
+        self.assertFalse(gone.exists())
+        self.assertFalse((self.state / f'sweep-{dead_pid.pid}.pid').exists())
+        log = self.sweep_log()
+        for why in ('broken entry', 'the entry is not a regular file', 'the run folder is a link or not a folder',
+                    'live.lock is a link', 'the run folder is gone', 'removed left-over temp file .old.tmp'):
+            self.assertIn(why, log)
+
 if __name__ == '__main__':
     unittest.main()
