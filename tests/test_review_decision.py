@@ -59,7 +59,6 @@ class DecisionTest(unittest.TestCase):
             block = text.split("<!-- review-html:start -->")[1].split("<!-- review-html:end -->")[0]
             self.assertIn("承認の決まりは変えない", block)
             self.assertIn("127.0.0.1", block)
-            self.assertEqual(block.count(". 開く。"), 5)
-            self.assertEqual(block.count(". 開かない。"), 2)
+            self.assertIn("却下・閉じた・未回答は承認ではない", block)
             tables.append(block)
         self.assertEqual(*tables)

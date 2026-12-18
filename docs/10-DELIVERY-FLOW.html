@@ -37,20 +37,12 @@
 <main>
 <h1>依頼から実装までの進め方</h1>
 <p class="lead">本文は <code>docs/10-DELIVERY-FLOW.md</code>。この図解は、その内容を目で追えるようにしたもの。
-<span class="tag t-user">利用者</span> <span class="tag t-opus">監督（Opus 5.5）</span> <span class="tag t-astra">実装（既定 Astra Max）</span> <span class="tag t-child">子エージェント</span></p>
+<span class="tag t-user">利用者</span> <span class="tag t-opus">監督（Opus 5.5）</span> <span class="tag t-astra">実装（worker）</span> <span class="tag t-child">子エージェント</span></p>
 
 <h2>結論</h2>
-<p>利用者の判断が必要なときだけ Plannotator を開きます。承認の決まりは変えません。</p>
-<h2>確認画面を開く順序</h2>
-<ol>
-<li>利用者に見せる仕様の新規作成・変更、または指摘の見送りを確認するときは開く。</li>
-<li>取り消しにくい操作で対象や影響が指示を超えるときは開く。</li>
-<li>指示にない変更や異なる結果があるときは開く。</li>
-<li>結果を左右する選択を利用者に委ねるときは開く。</li>
-<li>完了報告に未達や想定外があるときは開く。</li>
-<li>指示どおりで、任された細部だけを選んだときは開かない。</li>
-<li>小さな修正や途中経過は開かない。</li>
-</ol>
+<p>この流れは重大な変更（取り消しにくい、本番・権限・課金、データが外に出る、利用者が指定）だけに使います。それ以外は目的と完了条件を決めて実装し、別のエージェントが最後に1回確かめます。Plannotator は利用者の判断が要るときだけ開き、承認の決まりは変えません。</p>
+<h2>確認画面を開くとき</h2>
+<p>承認してほしい仕様、指示と違う結果、結果を左右する選択、指示の範囲を超える取り消しにくい操作のとき。それ以外は会話で短く報告して進む。却下・閉じた・未回答は承認ではない。</p>
 <p>最初に当てはまるものを選び、迷ったら開きます。取り消しにくい操作の承認はこの Mac だけで受けます。却下・閉じた画面・未回答はいずれも承認に含めません。</p>
 <p>報告は結論、前回見せた版からの変更点、全差分の順です。承認する仕様の正本と報告を分け、承認・コールドリード・実装の受け渡しで正本の SHA-256 を照合します。</p>
 
@@ -64,10 +56,10 @@
   <rect class="box user" x="10" y="20" width="110" height="56"/><text x="65" y="53" text-anchor="middle">依頼</text>
   <rect class="box opus" x="160" y="20" width="160" height="56"/><text x="240" y="44" text-anchor="middle">① 要件化</text><text x="240" y="64" text-anchor="middle" class="small">spec をまとめる</text>
   <rect class="box user" x="160" y="140" width="160" height="56"/><text x="240" y="164" text-anchor="middle">利用者の確認</text><text x="240" y="184" text-anchor="middle" class="small">Plannotator（図解HTML）</text>
-  <rect class="box astra" x="370" y="20" width="170" height="56"/><text x="455" y="44" text-anchor="middle">② コールドリード</text><text x="455" y="64" text-anchor="middle" class="small">毎回新しいセッション（既定 Astra Max）</text>
+  <rect class="box astra" x="370" y="20" width="170" height="56"/><text x="455" y="44" text-anchor="middle">② コールドリード</text><text x="455" y="64" text-anchor="middle" class="small">毎回新しいセッション（既定1回）</text>
   <rect class="box opus" x="370" y="140" width="170" height="56"/><text x="455" y="164" text-anchor="middle">指摘への対応</text><text x="455" y="184" text-anchor="middle" class="small">採用 / 理由つき見送り</text>
-  <rect class="box astra" x="590" y="20" width="130" height="56"/><text x="655" y="44" text-anchor="middle">③ 実装</text><text x="655" y="64" text-anchor="middle" class="small">worker（既定 Astra Max）</text>
-  <rect class="box opus" x="590" y="140" width="130" height="56"/><text x="655" y="164" text-anchor="middle">定期確認</text><text x="655" y="184" text-anchor="middle" class="small">継続・修正・停止</text>
+  <rect class="box astra" x="590" y="20" width="130" height="56"/><text x="655" y="44" text-anchor="middle">③ 実装</text><text x="655" y="64" text-anchor="middle" class="small">worker（モデルは監督が選ぶ）</text>
+  <rect class="box opus" x="590" y="140" width="130" height="56"/><text x="655" y="164" text-anchor="middle">途中確認（任意）</text><text x="655" y="184" text-anchor="middle" class="small">継続・修正・停止</text>
   <rect class="box opus" x="760" y="20" width="110" height="56"/><text x="815" y="44" text-anchor="middle">④ 受入</text><text x="815" y="64" text-anchor="middle" class="small">検査・実データ</text>
   <rect class="box" x="760" y="140" width="110" height="56"/><text x="815" y="173" text-anchor="middle">統合</text>
   <path class="arrow" d="M120,48 H158"/>
@@ -76,7 +68,7 @@
   <path class="arrow" d="M320,48 H368"/><text x="324" y="40" class="small">承認</text>
   <path class="loop" d="M445,76 V138"/><path class="loop" d="M465,140 V78"/>
   <path class="loop" d="M370,168 H322"/><text x="326" y="214" class="small">毎回、利用者も確認</text>
-  <path class="arrow" d="M540,48 H588"/><text x="543" y="40" class="small">三者合意</text>
+  <path class="arrow" d="M540,48 H588"/><text x="543" y="40" class="small">合意</text>
   <path class="loop" d="M645,76 V138"/><path class="loop" d="M665,140 V78"/>
   <path class="arrow" d="M720,48 H758"/>
   <path class="arrow" d="M815,76 V138"/><text x="822" y="112" class="small">合格</text>
@@ -87,14 +79,14 @@
   <path class="arrow" d="M655,196 V238"/>
   <path class="arrow" d="M455,240 V198"/>
 </svg>
-<figcaption>点線は繰り返し。②は利用者・コールドリード・監督の三者が同じ版に合意するまで続く。</figcaption>
+<figcaption>点線は繰り返し。②のコールドリードは既定1回。直した版を利用者が承認し、監督が未解決なしと記録すれば合意。</figcaption>
 </figure>
 
-<h2 id="agreement">2. 三者合意の条件</h2>
+<h2 id="agreement">2. 合意の条件</h2>
 <table>
 <tr><th>誰が</th><th>何を満たす</th><th>記録</th></tr>
 <tr><td><span class="tag t-user">利用者</span></td><td>その版の spec と、指摘への対応記録を承認</td><td><code>reports/&lt;n&gt;.md</code></td></tr>
-<tr><td><span class="tag t-astra">コールドリード</span></td><td>その版に対して <code>blocking: none</code>（過去の判断は見せない）</td><td><code>coldread-&lt;n&gt;.md</code></td></tr>
+<tr><td><span class="tag t-astra">コールドリード</span></td><td>既定1回。blocking は直して利用者の承認へ。不安が残るときだけ直した版を再度読ませる（合計3回まで）</td><td><code>coldread-&lt;n&gt;.md</code></td></tr>
 <tr><td><span class="tag t-opus">監督</span></td><td>未解決の問題がない</td><td><code>agreement.md</code></td></tr>
 </table>
 <p>同じ blocking が根拠を変えずに繰り返されたとき、またはコールドリードを 3 回行っても合意できないときは、争点と選択肢を整理して利用者が決める。上限があるのは AI のレビュー（コールドリード）だけで、利用者の Plannotator での確認は承認されるまで何度でも繰り返す。</p>
@@ -112,7 +104,7 @@
   <text x="44" y="180" class="small">・checkpoint.py で状態を見る</text>
   <text x="44" y="200" class="small">・send / worker-stop / retry</text>
   <rect class="box astra" x="350" y="70" width="240" height="150"/>
-  <text x="470" y="94" text-anchor="middle">Codex（実装。既定 Astra Max）</text>
+  <text x="470" y="94" text-anchor="middle">Codex（実装）</text>
   <text x="364" y="120" class="small">・合意した spec を実装</text>
   <text x="364" y="140" class="small">・受入条件ごとにコミット</text>
   <text x="364" y="160" class="small">・監督の指示に返信して従う</text>
