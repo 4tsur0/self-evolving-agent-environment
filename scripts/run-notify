@@ -552,10 +552,13 @@ def start_sweep(root):
     try:
         try:
             st = os.lstat(log)
-            if stat.S_ISREG(st.st_mode) and st.st_size > LOG_LIMIT:
-                os.replace(log, root / 'sweep.log.1')
         except FileNotFoundError:
-            pass
+            st = None
+        if st is not None and stat.S_ISREG(st.st_mode) and st.st_size > LOG_LIMIT:
+            try:
+                os.replace(log, root / 'sweep.log.1')
+            except FileNotFoundError:
+                pass  # another run rotated it first
         fd = os.open(log, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
         try:
             proc = subprocess.Popen([sys.executable, os.path.abspath(__file__), '--sweep'],
