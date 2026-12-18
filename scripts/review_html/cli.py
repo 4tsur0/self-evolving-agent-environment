@@ -16,6 +16,10 @@ from .render import prepare
 from .validate import validate_html
 
 
+# One review screen at a time on this Mac (see scripts/plannotator-serial).
+SERIAL = Path(__file__).resolve().parents[1] / "plannotator-serial"
+
+
 def annotate(documents, local):
     # A directory outside the project prevents an unfiltered worktree or Markdown
     # attachment being offered to the viewer. Only these validated bytes are served.
@@ -33,7 +37,7 @@ def annotate(documents, local):
             save(Path(tmp) / name, source)
         try:
             result = subprocess.run(
-                ["plannotator", "annotate", *documents, "--no-jina", "--gate", "--json", "--require-approval"],
+                [sys.executable, str(SERIAL), "annotate", *documents, "--no-jina", "--gate", "--json", "--require-approval"],
                 cwd=tmp, env=env, stdout=subprocess.PIPE)
         except KeyboardInterrupt:
             return "未回答", ""

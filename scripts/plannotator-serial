@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Open Plannotator reviews one at a time on this Mac.
+
+Usage:
+  scripts/plannotator-serial annotate|review ... (any plannotator arguments)
+
+Holds an exclusive lock on ~/.plannotator/one-review.lock for the life of the review, so a
+second review waits until the first is approved, sent back or closed, and the user never
+has two approval screens open at once. The lock belongs to the running plannotator
+process and is released by the kernel when it exits, even if it is killed, so it cannot
+go stale. Other plannotator commands (sessions, --version, ...) run at once. The exit
+status and output are plannotator's own.
+"""
+import fcntl
+import json
+import os
+from pathlib import Path
+import sys
+import time
+
+QUEUED = ('annotate', 'review')
+
+
+def holder(path):
+    try:
+        return json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+
+
+def main():
+    args = sys.argv[1:]
+    if not args or args[0] not in QUEUED:
+        os.execvp('plannotator', ['plannotator', *args])
+    lock_dir = Path.home() / '.plannotator'
+    lock_dir.mkdir(mode=0o700, exist_ok=True)
+    path = lock_dir / 'one-review.lock'
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        h = holder(path)
+        print(f"待機中: 先の確認画面（{h.get('label', '不明')}、{h.get('started_at', '?')} から）が"
+              "閉じるまで待ちます。承認・差し戻し・閉じるのいずれかで次が開きます。", file=sys.stderr, flush=True)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        print('先の確認が終わりました。確認画面を開きます。', file=sys.stderr, flush=True)
+    label = ' '.join(Path(a).name for a in args[1:] if not a.startswith('-'))[:200] or args[0]
+    os.ftruncate(fd, 0)
+    os.pwrite(fd, json.dumps({'pid': os.getpid(), 'label': label, 'cwd': os.getcwd(),
+                              'started_at': time.strftime('%Y-%m-%dT%H:%M:%S%z')},
+                             ensure_ascii=False).encode('utf-8'), 0)
+    os.set_inheritable(fd, True)  # plannotator keeps the lock until it exits
+    os.execvp('plannotator', ['plannotator', *args])
+
+
+if __name__ == '__main__':
+    main()
